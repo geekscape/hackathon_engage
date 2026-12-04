@@ -1,6 +1,7 @@
 # Design: Streamlit to Aiko Services
 
-Status: proposal for discussion. Not built.
+Status: the bridge passed a spike on 2026-12-05 (src_ui/aiko_bridge.py,
+src_ui/spike_bridge.py). The Actors and the Pipeline are not built.
 
 ## Overview
 
@@ -40,13 +41,16 @@ of state.
 The page talks only to `engage`. `engage` talks to `ember` and to the
 Pipeline. The device then works with no page open.
 
-## Risks and fallback
+## Spike result
 
-- `aiko.process.run()` in a background thread of another framework's
-  server is not proven here. A 20 minute spike decides it.
-- Fallback: the page uses a plain MQTT client. It publishes
-  S-expressions to a fixed application topic that `engage` also
-  subscribes to, and it subscribes to one state topic.
+- `aiko.process.run()` works in a background thread of the Streamlit
+  server. The fallback to a plain MQTT client is not necessary.
+- A press on the page reached the Ember Actor, and the changed shared
+  state came back to the page in about one second.
+- Draw every widget that depends on Aiko Services state inside the
+  fragment. A widget outside it is not drawn again when state changes.
+- The ECConsumer needs a local Actor to attach to, so the page process
+  registers an Actor named `engage_ui`.
 
 ## Questions to decide
 
