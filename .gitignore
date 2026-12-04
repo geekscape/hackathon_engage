@@ -224,3 +224,6 @@ __marimo__/
 
 # macOS
 .DS_Store
+
+# Third-party artifacts
+documentation/safetrase-wellbeing-challenge-brief-with-design-reference.pdf
