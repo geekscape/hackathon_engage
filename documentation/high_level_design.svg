@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 540" font-family="Helvetica, Arial, sans-serif" fill="#1F2937">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#E2572B"/>
+    </marker>
+  </defs>
+  <rect width="960" height="540" fill="#FAFAFA"/>
+  <text x="20" y="38" font-size="22" font-weight="bold">Engage: high-level design</text>
+
+  <rect x="20" y="60" width="560" height="440" rx="16" fill="#FBE9E2"/>
+  <text x="40" y="94" font-size="20" font-weight="bold">Alice's home</text>
+
+  <rect x="40" y="120" width="240" height="110" rx="12" fill="#FFFFFF"/>
+  <text x="60" y="152" font-size="18" font-weight="bold" fill="#E2572B">Ember</text>
+  <text x="60" y="178" font-size="14">A glow, a symbol, a voice</text>
+  <text x="60" y="198" font-size="14">or one button</text>
+
+  <rect x="320" y="120" width="240" height="110" rx="12" fill="#FFFFFF"/>
+  <text x="340" y="152" font-size="18" font-weight="bold">SafeTrase app</text>
+  <text x="340" y="178" font-size="14">Phone or desktop</text>
+  <text x="340" y="198" font-size="14">Large, plain page</text>
+
+  <rect x="40" y="290" width="520" height="180" rx="12" fill="#FFFFFF" stroke="#E2572B" stroke-width="2"/>
+  <text x="60" y="322" font-size="18" font-weight="bold">Engage, running locally</text>
+  <rect x="60" y="345" width="220" height="100" rx="10" fill="#F3F4F6"/>
+  <text x="76" y="378" font-size="15" font-weight="bold">Check-in</text>
+  <text x="76" y="402" font-size="14">Alice's words become a</text>
+  <text x="76" y="422" font-size="14">short note she can edit</text>
+  <rect x="320" y="345" width="220" height="100" rx="10" fill="#241A17"/>
+  <text x="336" y="378" font-size="15" font-weight="bold" fill="#FFFFFF">Private log</text>
+  <text x="336" y="402" font-size="14" fill="#F4B9A5">Only Alice can see it</text>
+  <text x="336" y="422" font-size="14" fill="#F4B9A5">Stays in her home</text>
+
+  <g stroke="#E2572B" stroke-width="2.5" fill="none">
+    <line x1="160" y1="234" x2="160" y2="286" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+    <line x1="440" y1="234" x2="440" y2="286" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+    <line x1="284" y1="395" x2="316" y2="395" marker-end="url(#arrow)"/>
+    <line x1="696" y1="150" x2="584" y2="150" marker-end="url(#arrow)"/>
+    <line x1="584" y1="200" x2="696" y2="200" marker-end="url(#arrow)"/>
+    <line x1="584" y1="415" x2="696" y2="415" marker-end="url(#arrow)"/>
+  </g>
+
+  <rect x="700" y="120" width="240" height="110" rx="12" fill="#FFFFFF" stroke="#D1D5DB"/>
+  <text x="720" y="152" font-size="18" font-weight="bold">Bob</text>
+  <text x="720" y="178" font-size="14">Trusted family or friend</text>
+  <text x="720" y="198" font-size="14">Phone or desktop</text>
+
+  <rect x="700" y="360" width="240" height="110" rx="12" fill="#FFFFFF" stroke="#D1D5DB"/>
+  <text x="720" y="392" font-size="18" font-weight="bold">Diana</text>
+  <text x="720" y="418" font-size="14">Alice's doctor</text>
+
+  <g font-size="13" text-anchor="middle">
+    <text x="640" y="138">"Thinking of you"</text>
+    <text x="640" y="222">Only what Alice</text>
+    <text x="640" y="238">chooses to share</text>
+    <text x="640" y="387">Record, after</text>
+    <text x="640" y="403">Alice reviews it</text>
+  </g>
+
+  <text x="20" y="526" font-size="12" fill="#6B7280">Alice, Bob and Diana are fictional. Engage does not diagnose and is not emergency support.</text>
+</svg>
