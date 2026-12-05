@@ -35,7 +35,7 @@ PHONE_CSS = """
   #MainMenu, footer { display: none !important; }
 
   .stApp { background: radial-gradient(circle at 50% 30%, #3a3a44, #121216); }
-  .block-container { max-width: 940px; padding-top: 1.5rem; }
+  .block-container { max-width: 1080px; padding-top: 1rem; }
 
   /* Name above each phone */
   .phone-label { text-align: center; color: #d8d8de; font-size: 1.1rem;
@@ -44,8 +44,8 @@ PHONE_CSS = """
   /* Phone frame */
   .st-key-phone_bob, .st-key-phone_alice {
     position: relative; box-sizing: border-box;
-    width: 390px !important; max-width: 100%; height: 780px; max-height: 82vh;
-    min-height: min(780px, 82vh); flex: none;
+    width: 390px !important; max-width: 100%; height: 660px; max-height: 72vh;
+    min-height: min(660px, 72vh); flex: none;
     margin: 0 auto; padding: 3.5rem 1.5rem 2rem 1.5rem;
     overflow-y: auto; scrollbar-width: none;
     background: #ffffff; color: #222;
@@ -82,6 +82,29 @@ PHONE_CSS = """
   @keyframes pulse { 0%, 100% { transform: scale(1); }
                      50% { transform: scale(1.18); } }
 
+  /* Tell the two phones apart: Bob pale blue, Alice pale green */
+  .st-key-phone_bob { background: #edf4ff; }
+  .st-key-phone_alice { background: #edf9ef; }
+
+  /* Ember hardware replica, above Alice's phone */
+  .ember-space { height: 104px; }
+  .ember i { transition: background-color 1s linear; }
+  .ember { display: flex; justify-content: center; gap: 6px;
+    height: 62px; margin-top: 6px; }
+  .ember .tile { display: grid; grid-template-columns: repeat(8, 6px);
+    grid-auto-rows: 6px; gap: 1px; padding: 2px; background: #0d0d0f;
+    border-radius: 3px; }
+  .ember-label { text-align: center; color: #9a9aa4; font-size: 0.85rem;
+    margin: 4px 0 2px 0; }
+  .st-key-ember_box, .st-key-voice_box { width: 390px; max-width: 100%;
+    margin: 0 auto; }
+  .st-key-ember_box label p, .st-key-voice_box label p,
+  
+  .st-key-voice_box textarea { color: #d8d8de !important; }
+    .st-key-voice_box textarea { background: #26262c !important;
+    -webkit-text-fill-color: #d8d8de !important; }
+  .st-key-voice_box { margin-top: 0.75rem; }
+
   /* Presenter controls, small and out of the way */
   .st-key-presenter { max-width: 300px; margin: 0.75rem auto 0 auto; }
   .st-key-presenter button { background: transparent; color: #9a9aa4;
@@ -93,7 +116,10 @@ st.markdown(PHONE_CSS, unsafe_allow_html=True)
 VOICE_ANSWER = "I'm tired today, and I've had a sore throat since last night."
 LAST_STEP = 4
 
-from aiko_bridge import Bridge
+import time
+
+from aiko_bridge import Bridge                 # Adds src_aiko to the path
+from ember_frames import TILE_COUNT, frame, tile_pixels
 
 @st.cache_resource
 def get_bridge():
@@ -113,6 +139,11 @@ state.setdefault("step", 0)
 state.setdefault("note", "")
 state.setdefault("shared", [])
 state.setdefault("actor_note", "")
+state.setdefault("actor_suggestions", "")
+state.setdefault("suggestions", [])
+state.setdefault("actor_ember", "")
+state.setdefault("actor_voice", "")
+state.setdefault("actor_llm", "")
 
 
 def sync():
@@ -124,6 +155,43 @@ def sync():
         state.note = note
     shared = str(engage_state.get("shared", ""))
     state.shared = shared.split(", ") if shared else []
+    suggestions = str(engage_state.get("suggestions", ""))
+    if suggestions != state.actor_suggestions:      # New note, new choices
+        state.actor_suggestions = suggestions
+        state.suggestions = suggestions.split("|") if suggestions else []
+        for index in range(len(state.suggestions)):
+            state[f"share_{index}"] = True
+    for name in ("ember", "voice", "llm"):     # Switches follow the Actor's state
+        value = str(engage_state.get(name, "on"))
+        if value != state[f"actor_{name}"]:
+            state[f"actor_{name}"] = value
+            state[f"{name}_on"] = value == "on"
+
+
+def ember_changed():
+    bridge.engage.ember_enable("on" if state.ember_on else "off")
+
+
+def voice_changed():
+    bridge.engage.voice_enable("on" if state.voice_on else "off")
+
+
+def llm_changed():
+    bridge.engage.llm_enable("on" if state.llm_on else "off")
+
+
+def ember_replica():
+    status = bridge.state.get("status", "idle")
+    if state.get("ember_on", True):
+        rows = frame(time.time(), status in ("notified", "listening"))
+    else:
+        rows = [[(27, 27, 31)] * 40] * 8
+    tiles = "".join(
+        '<div class="tile">' + "".join(
+            f'<i style="background:rgb{rgb}"></i>'
+            for rgb in tile_pixels(rows, tile)) + "</div>"
+        for tile in range(TILE_COUNT))
+    html(f'<div class="ember">{tiles}</div>')
 
 
 def go_to(step):
@@ -146,9 +214,9 @@ def listen():
 
 
 def share():
-    bridge.engage.share_with(", ".join(item for item, wanted in (
-        ("Low-energy day", state.get("share_status", True)),
-        ("Call me", state.get("share_call", True))) if wanted))
+    bridge.engage.share_with(", ".join(
+        item for index, item in enumerate(state.suggestions)
+        if state.get(f"share_{index}", True)))
 
 
 def html(text):
@@ -198,10 +266,12 @@ def alice_phone():
         st.text_area("Your note", key="note", label_visibility="collapsed")
         html('<div class="private">🔒 Private. Only you can see this.</div>')
         st.markdown("**Choose what Bob sees**")
-        st.checkbox("Low-energy day", value=True, key="share_status")
-        st.checkbox("Call me", value=True, key="share_call")
+        if not state.suggestions:
+            st.caption("Finding words that fit your note ...")
+        for index, item in enumerate(state.suggestions):
+            st.checkbox(item, key=f"share_{index}")
         st.button("Share with Bob", key="alice_share", type="primary",
-                  on_click=share)
+                  on_click=share, disabled=not state.suggestions)
     else:
         shared = " · ".join(state.shared) or "nothing"
         html(f'<div class="card">Bob sees: <b>{shared}</b></div>')
@@ -219,15 +289,31 @@ def demo():
         st.warning("Waiting for the Engage Actor: ./src_aiko/engage.py")
         return
     sync()
-    left, right = st.columns(2)
+    left, right = st.columns(2, gap="large")
     with left:
+        html('<div class="ember-space"></div>')
         html('<div class="phone-label">Bob</div>')
         with st.container(key="phone_bob"):
             bob_phone()
     with right:
+        ember_replica()
+        with st.container(key="ember_box"):
+            st.checkbox("Enable Ember hardware replica", key="ember_on",
+                        on_change=ember_changed)
         html('<div class="phone-label">Alice</div>')
         with st.container(key="phone_alice"):
             alice_phone()
+        with st.container(key="voice_box"):
+            st.checkbox("Voice enabled: speak to Alice and listen",
+                        key="voice_on", on_change=voice_changed)
+            st.checkbox("Local LLM enabled: suggest what to share",
+                        key="llm_on", on_change=llm_changed)
+            if state.get("voice_on", True):
+                listening = bridge.state.get("status") == "listening"
+                st.text_area(
+                    "Live voice transcription", disabled=True, height=122,
+                    value="Listening ..." if listening
+                    else str(bridge.state.get("transcript", "")))
 
     with st.container(key="presenter"):
         back, forward = st.columns(2)
