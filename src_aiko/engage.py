@@ -8,13 +8,22 @@
 #   thinking_of_you(name)  Lights glow, a voice tells the Patient, then the
 #                          microphone listens and the reply is transcribed
 #   listen()               Listen to the Patient again
-#   alice_said(text)       The Patient's reply becomes her private note
+#   alice_said(text)       The Patient's reply becomes her private note,
+#                          saved straight away to her private log
+#   save_note(text)        The Patient saves her edited note to her log
 #   share_with(items)      The Patient chooses what the trusted person sees
 #   call()                 The trusted person calls the Patient
 #   reset()                Start again
 #
-# Shared state: from_name, note, shared, transcript, ember, voice,
-#               status (idle notified listening answered shared calling error)
+# Shared state: from_name, note, shared, transcript, ember, voice, llm,
+#               suggestions, log (list of saved notes, newest first),
+#               status (idle notified listening missed answered shared
+#                       calling error)
+#               missed: the microphone heard nothing that sounds like speech
+#
+# Shared values are JSON, then URL quoted, because a value sent on to the
+# web page must be one non-empty word: "" is sent as "%22%22" and
+# "Low-energy day" as "%22Low-energy%20day%22". Read with decode().
 #
 # Usage
 # ~~~~~
@@ -33,6 +42,7 @@ import re
 import subprocess
 import threading
 import urllib.request
+from urllib.parse import quote, unquote
 
 import aiko_services as aiko
 
@@ -92,6 +102,15 @@ def suggest(note):
         for item in json.loads(content)["suggestions"]]
     return [item for item in items if item][:3] or None
 
+def encode(value):
+    return quote(json.dumps(value), safe="")
+
+def decode(value):
+    try:
+        return json.loads(unquote(str(value)))
+    except ValueError:
+        return value
+
 # Remote proxies need only the method names
 
 class IkeaLights:
@@ -106,9 +125,24 @@ class LifxTile:
 def speak(text):
     subprocess.run(["say", text], check=False)
 
+BEEP_SOUND = "/System/Library/Sounds/Tink.aiff"   # macOS
+
+def beep():
+    """Tell the Patient that the microphone is now listening"""
+    if os.path.exists(BEEP_SOUND):
+        subprocess.run(["afplay", BEEP_SOUND], check=False)
+
+SILENCE_LEVEL = 0.01   # Peak level below this is silence, or no microphone
+# Whisper writes these when it hears silence or noise, not real speech
+NOT_SPEECH = {"", "you", "thank you", "thanks", "thanks for watching",
+              "thank you for watching", "bye", "okay", "so"}
+
 _whisper = None
+_listening = threading.Lock()   # One recording at a time
 
 def listen(seconds):
+    """Record and transcribe. Returns (text, peak level): text is "" when
+    nothing that sounds like speech was heard."""
     global _whisper
     import sounddevice
     from faster_whisper import WhisperModel
@@ -117,15 +151,23 @@ def listen(seconds):
     audio = sounddevice.rec(
         int(seconds * 16000), samplerate=16000, channels=1, dtype="float32")
     sounddevice.wait()
-    segments, _ = _whisper.transcribe(audio.flatten(), language="en")
-    return " ".join(segment.text.strip() for segment in segments)
+    audio = audio.flatten()
+    peak = float(abs(audio).max()) if audio.size else 0.0
+    if peak < SILENCE_LEVEL:
+        return "", peak
+    segments, _ = _whisper.transcribe(audio, language="en", vad_filter=True)
+    text = " ".join(segment.text.strip() for segment in segments).strip()
+    if re.sub(r"[^a-z ]", "", text.lower()).strip() in NOT_SPEECH:
+        return "", peak
+    return text, peak
 
 class Engage(aiko.Actor):
     def __init__(self, context):
         context.call_init(self, "Actor", context)
-        self.share.update(
-            {"from_name": "", "status": "idle", "note": "", "shared": "",
-             "suggestions": "", "ember": "on", "voice": "on", "llm": "on", "transcript": ""})
+        self.share.update({name: encode(value) for name, value in {
+            "from_name": "", "status": "idle", "note": "", "shared": "",
+            "suggestions": "", "ember": "on", "voice": "on", "llm": "on",
+            "transcript": "", "log": []}.items()})
         self._llm = True
         threading.Thread(target=self._suggest, args=("",), daemon=True).start()
         self._ember = True
@@ -148,11 +190,11 @@ class Engage(aiko.Actor):
         Wire form: (thinking_of_you name)
         Shared state: from_name, status, alice_message
         """
-        self.ec_producer.update("from_name", name)
-        self.ec_producer.update("note", "")
-        self.ec_producer.update("shared", "")
-        self.ec_producer.update("transcript", "")
-        self.ec_producer.update("status", "notified")
+        self._update("from_name", name)
+        self._update("note", "")
+        self._update("shared", "")
+        self._update("transcript", "")
+        self._update("status", "notified")
         self._lights(True)
         threading.Thread(
             target=self._converse, args=(name,), daemon=True).start()
@@ -165,7 +207,7 @@ class Engage(aiko.Actor):
     def ember_enable(self, flag):
         """Turn the Ember hardware on or off. Wire form: (ember_enable on)"""
         self._ember = str(flag) == "on"
-        self.ec_producer.update("ember", "on" if self._ember else "off")
+        self._update("ember", "on" if self._ember else "off")
         if self._lifx:
             self._lifx.enable("on" if self._ember else "off")
         if not self._ember and self._ikea:
@@ -174,7 +216,7 @@ class Engage(aiko.Actor):
     def voice_enable(self, flag):
         """Turn speech in and out on or off. Wire form: (voice_enable on)"""
         self._voice = str(flag) == "on"
-        self.ec_producer.update("voice", "on" if self._voice else "off")
+        self._update("voice", "on" if self._voice else "off")
 
     def llm_enable(self, flag):
         """Turn the local LLM on or off. Wire form: (llm_enable on)
@@ -182,26 +224,43 @@ class Engage(aiko.Actor):
         Off: the suggestions for the trusted person are fixed.
         """
         self._llm = str(flag) == "on"
-        self.ec_producer.update("llm", "on" if self._llm else "off")
+        self._update("llm", "on" if self._llm else "off")
 
     def heard(self, text):
         """What the microphone heard. Wire form: (heard text)"""
-        self.ec_producer.update("transcript", str(text))
+        self._update("transcript", str(text))
         self.alice_said(text)
 
     def alice_said(self, text):
-        """The Patient's reply. It is her private note until she shares.
+        """The Patient's reply, spoken or tapped. It is saved straight away
+        to her private log, and stays private until she shares.
 
         Wire form: (alice_said text)
-        Shared state: note, status
+        Shared state: note, log, suggestions, status
         """
-        self.ec_producer.update("note", str(text))
-        self.ec_producer.update("suggestions", "")
-        self.ec_producer.update("status", "answered")
+        self.save_note(text)
+        self._update("suggestions", "")
+        self._update("status", "answered")
         threading.Thread(
             target=self._suggest, args=(str(text),), daemon=True).start()
         self._lights(False)
         self.logger.info(f"Alice: {text}")
+
+    def save_note(self, text):
+        """The Patient saves her note to her private log. Nobody else sees it.
+
+        Wire form: (save_note text)
+        Shared state: note, log
+        """
+        note = " ".join(str(text).split())
+        if not note:
+            return
+        self._update("note", note)
+        entries = list(decode(self.share.get("log")) or [])
+        if entries[:1] != [note]:                    # Skip a repeated save
+            entries.insert(0, note)
+        self._update("log", entries)
+        self.logger.info(f"Saved to private log: {note}")
 
     def share_with(self, items=""):
         """The Patient chooses what the trusted person sees.
@@ -209,24 +268,25 @@ class Engage(aiko.Actor):
         Wire form: (share_with items)
         Shared state: shared, status
         """
-        self.ec_producer.update("shared", str(items))
-        self.ec_producer.update("status", "shared")
+        self._update("shared", str(items))
+        self._update("status", "shared")
 
     def call(self):
         """The trusted person calls the Patient. Wire form: (call)"""
-        self.ec_producer.update("status", "calling")
+        self._update("status", "calling")
 
     def reset(self):
         """Wire form: (reset)"""
-        self.ec_producer.update("from_name", "")
-        self.ec_producer.update("note", "")
-        self.ec_producer.update("shared", "")
-        self.ec_producer.update("transcript", "")
-        self.ec_producer.update("status", "idle")
+        self._update("from_name", "")
+        self._update("note", "")
+        self._update("shared", "")
+        self._update("transcript", "")
+        self._update("status", "idle")
+        self._update("log", [])
         self._lights(False)
 
     def _set_suggestions(self, suggestions):
-        self.ec_producer.update("suggestions", str(suggestions))
+        self._update("suggestions", str(suggestions))
 
     def _suggest(self, note):                        # Not the Actor thread
         try:
@@ -239,8 +299,11 @@ class Engage(aiko.Actor):
             self._post_message(aiko.ActorTopic.IN, "_set_suggestions",
                                ["|".join(items or SUGGESTIONS)])
 
+    def _update(self, name, value):
+        self.ec_producer.update(name, encode(value))
+
     def _set_status(self, status):
-        self.ec_producer.update("status", status)
+        self._update("status", status)
 
     def _converse(self, name):                       # Not the Actor thread
         if not self._voice:
@@ -249,9 +312,23 @@ class Engage(aiko.Actor):
             speak(f"{name} is thinking of you. How are you today?")
         if not STT_ENABLED:
             return
+        if not _listening.acquire(blocking=False):  # Already listening
+            return
+        try:
+            self._listen_once()
+        finally:
+            _listening.release()
+
+    def _listen_once(self):                          # Not the Actor thread
+        beep()
         self._post_message(aiko.ActorTopic.IN, "_set_status", ["listening"])
         try:
-            text = re.sub(r"[^A-Za-z0-9 ,.?!]", "", listen(LISTEN_SECONDS))
+            text, peak = listen(LISTEN_SECONDS)
+            self.logger.info(f"Heard {text!r}, microphone peak {peak:.3f}")
+            if peak < SILENCE_LEVEL:
+                self.logger.warning("Silence: check the microphone, and "
+                    "its permission in System Settings > Privacy & Security")
+            text = re.sub(r"[^A-Za-z0-9 ,.?!']", "", text)
         except Exception as exception:
             self.logger.error(f"Listen failed: {exception}")
             self._post_message(aiko.ActorTopic.IN, "_set_status", ["error"])
@@ -259,7 +336,7 @@ class Engage(aiko.Actor):
         if text.strip():
             self._post_message(aiko.ActorTopic.IN, "heard", [text.strip()])
         else:
-            self._post_message(aiko.ActorTopic.IN, "_set_status", ["notified"])
+            self._post_message(aiko.ActorTopic.IN, "_set_status", ["missed"])
 
     def _lights(self, on):
         if not self._ember:
