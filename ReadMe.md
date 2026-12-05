@@ -36,8 +36,9 @@ venv/bin/python src_aiko/engage.py      # Check-in, voice, microphone
 venv/bin/streamlit run src_ui/app.py    # Web page
 ```
 
-Open the page twice: `?role=bob` and `?role=alice`. To use a mobile
-phone, open the "Network URL" that Streamlit prints.
+The page shows Bob's phone and Alice's phone side by side. "Next" under
+the phones moves the demonstration on if the microphone does not hear
+Alice.
 
 The Ikea light is the `ikea_lights` Actor from the home-automation
 repository. Engage finds it when it is running.

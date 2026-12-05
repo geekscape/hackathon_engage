@@ -7,11 +7,14 @@
 # ~~~~
 #   thinking_of_you(name)  Lights glow, a voice tells the Patient, then the
 #                          microphone listens and the reply is transcribed
-#   alice_said(text)       The Patient's reply (spoken, or one button)
+#   listen()               Listen to the Patient again
+#   alice_said(text)       The Patient's reply becomes her private note
+#   share_with(items)      The Patient chooses what the trusted person sees
+#   call()                 The trusted person calls the Patient
 #   reset()                Start again
 #
-# Shared state: from_name, status (idle notified listening replied error),
-#               alice_message
+# Shared state: from_name, note, shared,
+#               status (idle notified listening answered shared calling error)
 #
 # Usage
 # ~~~~~
@@ -66,7 +69,7 @@ class Engage(aiko.Actor):
     def __init__(self, context):
         context.call_init(self, "Actor", context)
         self.share.update(
-            {"from_name": "", "status": "idle", "alice_message": ""})
+            {"from_name": "", "status": "idle", "note": "", "shared": ""})
         self._ikea = None
         self._lifx = None
         aiko.do_discovery(
@@ -86,27 +89,47 @@ class Engage(aiko.Actor):
         Shared state: from_name, status, alice_message
         """
         self.ec_producer.update("from_name", name)
-        self.ec_producer.update("alice_message", "")
+        self.ec_producer.update("note", "")
+        self.ec_producer.update("shared", "")
         self.ec_producer.update("status", "notified")
         self._lights(True)
         threading.Thread(
             target=self._converse, args=(name,), daemon=True).start()
 
+    def listen(self):
+        """Listen to the Patient again. Wire form: (listen)"""
+        threading.Thread(
+            target=self._converse, args=(None,), daemon=True).start()
+
     def alice_said(self, text):
-        """The Patient's reply, shared with the trusted person.
+        """The Patient's reply. It is her private note until she shares.
 
         Wire form: (alice_said text)
-        Shared state: alice_message, status
+        Shared state: note, status
         """
-        self.ec_producer.update("alice_message", str(text))
-        self.ec_producer.update("status", "replied")
+        self.ec_producer.update("note", str(text))
+        self.ec_producer.update("status", "answered")
         self._lights(False)
         self.logger.info(f"Alice: {text}")
+
+    def share_with(self, items=""):
+        """The Patient chooses what the trusted person sees.
+
+        Wire form: (share_with items)
+        Shared state: shared, status
+        """
+        self.ec_producer.update("shared", str(items))
+        self.ec_producer.update("status", "shared")
+
+    def call(self):
+        """The trusted person calls the Patient. Wire form: (call)"""
+        self.ec_producer.update("status", "calling")
 
     def reset(self):
         """Wire form: (reset)"""
         self.ec_producer.update("from_name", "")
-        self.ec_producer.update("alice_message", "")
+        self.ec_producer.update("note", "")
+        self.ec_producer.update("shared", "")
         self.ec_producer.update("status", "idle")
         self._lights(False)
 
@@ -114,7 +137,8 @@ class Engage(aiko.Actor):
         self.ec_producer.update("status", status)
 
     def _converse(self, name):                       # Not the Actor thread
-        speak(f"{name} is thinking of you. How are you today?")
+        if name:
+            speak(f"{name} is thinking of you. How are you today?")
         if not STT_ENABLED:
             return
         self._post_message(aiko.ActorTopic.IN, "_set_status", ["listening"])
