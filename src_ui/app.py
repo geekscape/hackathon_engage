@@ -93,32 +93,62 @@ st.markdown(PHONE_CSS, unsafe_allow_html=True)
 VOICE_ANSWER = "I'm tired today, and I've had a sore throat since last night."
 LAST_STEP = 4
 
+from aiko_bridge import Bridge
+
+@st.cache_resource
+def get_bridge():
+    return Bridge()
+
+bridge = get_bridge()
+
+# The Engage Actor owns the check-in. This page draws its shared state
+# and sends it remote function calls. Nothing here changes the step.
+
+STEP_OF_STATUS = {
+    "idle": 0, "notified": 1, "listening": 1, "error": 1,
+    "answered": 2, "shared": 3, "calling": 4}
+
 state = st.session_state
 state.setdefault("step", 0)
 state.setdefault("note", "")
 state.setdefault("shared", [])
+state.setdefault("actor_note", "")
+
+
+def sync():
+    engage_state = bridge.state
+    state.step = STEP_OF_STATUS.get(engage_state.get("status", "idle"), 0)
+    note = str(engage_state.get("note", ""))
+    if note != state.actor_note:        # Do not overwrite Alice's own edits
+        state.actor_note = note
+        state.note = note
+    shared = str(engage_state.get("shared", ""))
+    state.shared = shared.split(", ") if shared else []
 
 
 def go_to(step):
-    state.step = step
+    if step == 1:
+        bridge.engage.thinking_of_you("Bob")
+    elif step == 4:
+        bridge.engage.call()
 
 
 def reset():
-    state.step = 0
-    state.note = ""
-    state.shared = []
+    bridge.engage.reset()
 
 
 def answer(note):
-    state.note = note
-    go_to(2)
+    bridge.engage.alice_said(note)
+
+
+def listen():
+    bridge.engage.listen()
 
 
 def share():
-    state.shared = [item for item, wanted in (
+    bridge.engage.share_with(", ".join(item for item, wanted in (
         ("Low-energy day", state.get("share_status", True)),
-        ("Call me", state.get("share_call", True))) if wanted]
-    go_to(3)
+        ("Call me", state.get("share_call", True))) if wanted))
 
 
 def html(text):
@@ -155,8 +185,11 @@ def alice_phone():
         html('<div class="heart">🧡</div>')
         html('<div class="card" style="text-align:center">'
              '<b>Bob is thinking of you.</b><br>How are you today?</div>')
+        if bridge.state.get("status") == "listening":
+            html('<div class="card" style="text-align:center">'
+                 '🎙️ Listening … just say how you are</div>')
         st.button("🎙️ Answer by voice", key="alice_voice", type="primary",
-                  on_click=answer, args=(VOICE_ANSWER,))
+                  on_click=listen)
         for check_in in ["Good day", "Low-energy day", "Tough day"]:
             st.button(check_in, key=f"alice_{check_in}",
                       on_click=answer, args=(check_in,))
@@ -178,20 +211,31 @@ def alice_phone():
                  '📞 Bob is calling…</div>')
 
 
-left, right = st.columns(2)
-with left:
-    html('<div class="phone-label">Bob</div>')
-    with st.container(key="phone_bob"):
-        bob_phone()
-with right:
-    html('<div class="phone-label">Alice</div>')
-    with st.container(key="phone_alice"):
-        alice_phone()
+# Everything that depends on Aiko Services state is drawn in the fragment
 
-with st.container(key="presenter"):
-    back, forward = st.columns(2)
-    back.button("↺ Start again", on_click=reset, use_container_width=True)
-    forward.button("Next ▸", disabled=state.step >= LAST_STEP,
-                   on_click=lambda: answer(VOICE_ANSWER) if state.step == 1
-                   else share() if state.step == 2 else go_to(state.step + 1),
-                   use_container_width=True)
+@st.fragment(run_every=1)
+def demo():
+    if bridge.engage is None:
+        st.warning("Waiting for the Engage Actor: ./src_aiko/engage.py")
+        return
+    sync()
+    left, right = st.columns(2)
+    with left:
+        html('<div class="phone-label">Bob</div>')
+        with st.container(key="phone_bob"):
+            bob_phone()
+    with right:
+        html('<div class="phone-label">Alice</div>')
+        with st.container(key="phone_alice"):
+            alice_phone()
+
+    with st.container(key="presenter"):
+        back, forward = st.columns(2)
+        back.button("↺ Start again", on_click=reset, use_container_width=True)
+        forward.button("Next ▸", disabled=state.step >= LAST_STEP,
+                       on_click=lambda: answer(VOICE_ANSWER) if state.step == 1
+                       else share() if state.step == 2 else go_to(state.step + 1),
+                       use_container_width=True)
+
+
+demo()
