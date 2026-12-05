@@ -44,8 +44,8 @@ PHONE_CSS = """
   /* Phone frame */
   .st-key-phone_bob, .st-key-phone_alice {
     position: relative; box-sizing: border-box;
-    width: 390px !important; max-width: 100%; height: 640px; max-height: 70vh;
-    min-height: min(640px, 70vh); flex: none;
+    width: 390px !important; max-width: 100%; height: 600px; max-height: 66vh;
+    min-height: min(600px, 66vh); flex: none;
     margin: 0 auto; padding: 3.5rem 1.5rem 2rem 1.5rem;
     overflow-y: auto; scrollbar-width: none;
     background: #ffffff; color: #222;
@@ -143,6 +143,7 @@ state.setdefault("actor_suggestions", "")
 state.setdefault("suggestions", [])
 state.setdefault("actor_ember", "")
 state.setdefault("actor_voice", "")
+state.setdefault("actor_llm", "")
 
 
 def sync():
@@ -160,7 +161,7 @@ def sync():
         state.suggestions = suggestions.split("|") if suggestions else []
         for index in range(len(state.suggestions)):
             state[f"share_{index}"] = True
-    for name in ("ember", "voice"):     # Switches follow the Actor's state
+    for name in ("ember", "voice", "llm"):     # Switches follow the Actor's state
         value = str(engage_state.get(name, "on"))
         if value != state[f"actor_{name}"]:
             state[f"actor_{name}"] = value
@@ -173,6 +174,10 @@ def ember_changed():
 
 def voice_changed():
     bridge.engage.voice_enable("on" if state.voice_on else "off")
+
+
+def llm_changed():
+    bridge.engage.llm_enable("on" if state.llm_on else "off")
 
 
 def ember_replica():
@@ -302,6 +307,8 @@ def demo():
         with st.container(key="voice_box"):
             st.checkbox("Voice enabled: speak to Alice and listen",
                         key="voice_on", on_change=voice_changed)
+            st.checkbox("Local LLM enabled: suggest what to share",
+                        key="llm_on", on_change=llm_changed)
             if state.get("voice_on", True):
                 listening = bridge.state.get("status") == "listening"
                 st.text_area(

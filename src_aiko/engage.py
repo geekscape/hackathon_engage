@@ -103,7 +103,8 @@ class Engage(aiko.Actor):
         context.call_init(self, "Actor", context)
         self.share.update(
             {"from_name": "", "status": "idle", "note": "", "shared": "",
-             "suggestions": "", "ember": "on", "voice": "on", "transcript": ""})
+             "suggestions": "", "ember": "on", "voice": "on", "llm": "on", "transcript": ""})
+        self._llm = True
         threading.Thread(target=self._suggest, args=("",), daemon=True).start()
         self._ember = True
         self._voice = True
@@ -153,6 +154,14 @@ class Engage(aiko.Actor):
         self._voice = str(flag) == "on"
         self.ec_producer.update("voice", "on" if self._voice else "off")
 
+    def llm_enable(self, flag):
+        """Turn the local LLM on or off. Wire form: (llm_enable on)
+
+        Off: the suggestions for the trusted person are fixed.
+        """
+        self._llm = str(flag) == "on"
+        self.ec_producer.update("llm", "on" if self._llm else "off")
+
     def heard(self, text):
         """What the microphone heard. Wire form: (heard text)"""
         self.ec_producer.update("transcript", str(text))
@@ -199,7 +208,8 @@ class Engage(aiko.Actor):
 
     def _suggest(self, note):                        # Not the Actor thread
         try:
-            items = suggest(note or "Hello")         # Empty note: load the LLM
+            # Empty note: load the LLM
+            items = suggest(note or "Hello") if self._llm else None
         except Exception as exception:
             self.logger.error(f"Suggest failed: {exception}")
             items = None
