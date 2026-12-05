@@ -135,7 +135,7 @@ bridge = get_bridge()
 # and sends it remote function calls. Nothing here changes the step.
 
 STEP_OF_STATUS = {
-    "idle": 0, "notified": 1, "listening": 1, "error": 1,
+    "idle": 0, "notified": 1, "listening": 1, "missed": 1, "error": 1,
     "answered": 2, "shared": 3, "calling": 4}
 
 state = st.session_state
@@ -196,7 +196,7 @@ def llm_changed():
 def ember_replica():
     status = actor("status", "idle")
     if state.get("ember_on", True):
-        rows = frame(time.time(), status in ("notified", "listening"))
+        rows = frame(time.time(), status in ("notified", "listening", "missed"))
     else:
         rows = [[(27, 27, 31)] * 40] * 8
     tiles = "".join(
@@ -280,9 +280,17 @@ def alice_phone():
         html('<div class="heart">🧡</div>')
         html('<div class="card" style="text-align:center">'
              '<b>Bob is thinking of you.</b><br>How are you today?</div>')
-        if actor("status") == "listening":
+        status = actor("status")
+        if status == "listening":
             html('<div class="card" style="text-align:center">'
                  '🎙️ Listening … just say how you are</div>')
+        elif status == "missed":
+            html('<div class="card" style="text-align:center">'
+                 "Sorry, I didn't catch that.<br>Tap to try again, "
+                 'or choose a button.</div>')
+        elif status == "error":
+            html('<div class="card" style="text-align:center">'
+                 'The microphone is not working.<br>Choose a button.</div>')
         st.button("🎙️ Answer by voice", key="alice_voice", type="primary",
                   on_click=listen)
         for check_in in ["Good day", "Low-energy day", "Tough day"]:

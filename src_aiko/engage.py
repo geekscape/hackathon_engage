@@ -17,7 +17,9 @@
 #
 # Shared state: from_name, note, shared, transcript, ember, voice, llm,
 #               suggestions, log (list of saved notes, newest first),
-#               status (idle notified listening answered shared calling error)
+#               status (idle notified listening missed answered shared
+#                       calling error)
+#               missed: the microphone heard nothing that sounds like speech
 #
 # Shared values are JSON, then URL quoted, because a value sent on to the
 # web page must be one non-empty word: "" is sent as "%22%22" and
@@ -123,10 +125,24 @@ class LifxTile:
 def speak(text):
     subprocess.run(["say", text], check=False)
 
+BEEP_SOUND = "/System/Library/Sounds/Tink.aiff"   # macOS
+
+def beep():
+    """Tell the Patient that the microphone is now listening"""
+    if os.path.exists(BEEP_SOUND):
+        subprocess.run(["afplay", BEEP_SOUND], check=False)
+
+SILENCE_LEVEL = 0.01   # Peak level below this is silence, or no microphone
+# Whisper writes these when it hears silence or noise, not real speech
+NOT_SPEECH = {"", "you", "thank you", "thanks", "thanks for watching",
+              "thank you for watching", "bye", "okay", "so"}
+
 _whisper = None
 _listening = threading.Lock()   # One recording at a time
 
 def listen(seconds):
+    """Record and transcribe. Returns (text, peak level): text is "" when
+    nothing that sounds like speech was heard."""
     global _whisper
     import sounddevice
     from faster_whisper import WhisperModel
@@ -135,8 +151,15 @@ def listen(seconds):
     audio = sounddevice.rec(
         int(seconds * 16000), samplerate=16000, channels=1, dtype="float32")
     sounddevice.wait()
-    segments, _ = _whisper.transcribe(audio.flatten(), language="en")
-    return " ".join(segment.text.strip() for segment in segments)
+    audio = audio.flatten()
+    peak = float(abs(audio).max()) if audio.size else 0.0
+    if peak < SILENCE_LEVEL:
+        return "", peak
+    segments, _ = _whisper.transcribe(audio, language="en", vad_filter=True)
+    text = " ".join(segment.text.strip() for segment in segments).strip()
+    if re.sub(r"[^a-z ]", "", text.lower()).strip() in NOT_SPEECH:
+        return "", peak
+    return text, peak
 
 class Engage(aiko.Actor):
     def __init__(self, context):
@@ -297,9 +320,15 @@ class Engage(aiko.Actor):
             _listening.release()
 
     def _listen_once(self):                          # Not the Actor thread
+        beep()
         self._post_message(aiko.ActorTopic.IN, "_set_status", ["listening"])
         try:
-            text = re.sub(r"[^A-Za-z0-9 ,.?!']", "", listen(LISTEN_SECONDS))
+            text, peak = listen(LISTEN_SECONDS)
+            self.logger.info(f"Heard {text!r}, microphone peak {peak:.3f}")
+            if peak < SILENCE_LEVEL:
+                self.logger.warning("Silence: check the microphone, and "
+                    "its permission in System Settings > Privacy & Security")
+            text = re.sub(r"[^A-Za-z0-9 ,.?!']", "", text)
         except Exception as exception:
             self.logger.error(f"Listen failed: {exception}")
             self._post_message(aiko.ActorTopic.IN, "_set_status", ["error"])
@@ -307,7 +336,7 @@ class Engage(aiko.Actor):
         if text.strip():
             self._post_message(aiko.ActorTopic.IN, "heard", [text.strip()])
         else:
-            self._post_message(aiko.ActorTopic.IN, "_set_status", ["notified"])
+            self._post_message(aiko.ActorTopic.IN, "_set_status", ["missed"])
 
     def _lights(self, on):
         if not self._ember:
