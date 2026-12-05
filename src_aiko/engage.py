@@ -70,6 +70,7 @@ def speak(text):
         subprocess.run(["say", text], check=False)
 
 _whisper = None
+_listening = threading.Lock()   # One recording at a time
 
 def listen(seconds):
     global _whisper
@@ -121,12 +122,13 @@ class Engage(aiko.Actor):
             target=self._converse, args=(None,), daemon=True).start()
 
     def alice_said(self, text):
-        """The Patient's reply. It is her private note until she shares.
+        """The Patient's reply, spoken or tapped. It is saved straight away
+        to her private log, and stays private until she shares.
 
         Wire form: (alice_said text)
-        Shared state: note, status
+        Shared state: note, log, status
         """
-        self._update("note", str(text))
+        self.save_note(text)
         self._update("status", "answered")
         self._lights(False)
         self.logger.info(f"Alice: {text}")
@@ -145,6 +147,7 @@ class Engage(aiko.Actor):
         if entries[:1] != [note]:                    # Skip a repeated save
             entries.insert(0, note)
         self._update("log", entries)
+        self.logger.info(f"Saved to private log: {note}")
 
     def share_with(self, items=""):
         """The Patient chooses what the trusted person sees.
@@ -179,9 +182,17 @@ class Engage(aiko.Actor):
             speak(f"{name} is thinking of you. How are you today?")
         if not STT_ENABLED:
             return
+        if not _listening.acquire(blocking=False):  # Already listening
+            return
+        try:
+            self._listen_once()
+        finally:
+            _listening.release()
+
+    def _listen_once(self):                          # Not the Actor thread
         self._post_message(aiko.ActorTopic.IN, "_set_status", ["listening"])
         try:
-            text = re.sub(r"[^A-Za-z0-9 ,.?!]", "", listen(LISTEN_SECONDS))
+            text = re.sub(r"[^A-Za-z0-9 ,.?!']", "", listen(LISTEN_SECONDS))
         except Exception as exception:
             self.logger.error(f"Listen failed: {exception}")
             self._post_message(aiko.ActorTopic.IN, "_set_status", ["error"])
