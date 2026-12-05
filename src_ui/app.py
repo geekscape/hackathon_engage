@@ -44,8 +44,8 @@ PHONE_CSS = """
   /* Phone frame */
   .st-key-phone_bob, .st-key-phone_alice {
     position: relative; box-sizing: border-box;
-    width: 390px !important; max-width: 100%; height: 600px; max-height: 66vh;
-    min-height: min(600px, 66vh); flex: none;
+    width: 390px !important; max-width: 100%; height: 660px; max-height: 72vh;
+    min-height: min(660px, 72vh); flex: none;
     margin: 0 auto; padding: 3.5rem 1.5rem 2rem 1.5rem;
     overflow-y: auto; scrollbar-width: none;
     background: #ffffff; color: #222;
@@ -87,7 +87,7 @@ PHONE_CSS = """
   .st-key-phone_alice { background: #edf9ef; }
 
   /* Ember hardware replica, above Alice's phone */
-  .ember-space { height: 128px; }
+  .ember-space { height: 104px; }
   .ember i { transition: background-color 1s linear; }
   .ember { display: flex; justify-content: center; gap: 6px;
     height: 62px; margin-top: 6px; }
@@ -191,8 +191,7 @@ def ember_replica():
             f'<i style="background:rgb{rgb}"></i>'
             for rgb in tile_pixels(rows, tile)) + "</div>"
         for tile in range(TILE_COUNT))
-    html(f'<div class="ember">{tiles}</div>'
-         '<div class="ember-label">Ember hardware replica</div>')
+    html(f'<div class="ember">{tiles}</div>')
 
 
 def go_to(step):
@@ -299,7 +298,7 @@ def demo():
     with right:
         ember_replica()
         with st.container(key="ember_box"):
-            st.checkbox("Ember enabled", key="ember_on",
+            st.checkbox("Enable Ember hardware replica", key="ember_on",
                         on_change=ember_changed)
         html('<div class="phone-label">Alice</div>')
         with st.container(key="phone_alice"):

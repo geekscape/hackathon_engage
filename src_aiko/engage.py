@@ -24,7 +24,7 @@
 #   ENGAGE_STT=off            Do not listen
 #   ENGAGE_LISTEN_SECONDS=5   Length of the recording
 #   ENGAGE_WHISPER=base       faster-whisper model name
-#   ENGAGE_LLM=gemma4:e2b     Ollama model that suggests what to share
+#   ENGAGE_LLM=gemma4:12b     Ollama model that suggests what to share
 #                             "off": use the fixed suggestions
 
 import json
@@ -40,25 +40,47 @@ LISTEN_SECONDS = float(os.environ.get("ENGAGE_LISTEN_SECONDS", "5"))
 STT_ENABLED = os.environ.get("ENGAGE_STT", "on") != "off"
 TTS_ENABLED = os.environ.get("ENGAGE_TTS", "on") != "off"
 WHISPER_MODEL = os.environ.get("ENGAGE_WHISPER", "base")
-LLM_MODEL = os.environ.get("ENGAGE_LLM", "gemma4:e2b")
+LLM_MODEL = os.environ.get("ENGAGE_LLM", "gemma4:12b")
 LLM_URL = "http://localhost:11434/api/chat"
 SUGGESTIONS = ["Thank you for checking in", "Call me"]   # When no LLM answers
-SUGGEST_PROMPT = """Alice is unwell at home. Her brother Bob asked how she \
-is. Alice said: "{note}"
-Write 3 short messages Alice could choose to send to Bob. Each is at most \
-5 words, in Alice's voice. The first says how her day is in general. The \
-others say what she would like from Bob. They must fit what Alice said. \
-Never mention a symptom, illness or medical detail.
-Reply as JSON: {{"suggestions": ["...", "...", "..."]}}"""
+SUGGEST_PROMPT = """Alice has a weakened immune system and is at home. \
+Her brother Bob sent "thinking of you" and asked how she is today. Alice \
+answered by voice. Speech recognition wrote down her answer, and it may \
+contain wrong words:
+
+"{note}"
+
+Step 1. Work out what Alice most likely meant. Keep the parts that are \
+reasonable for a person in her situation to say about her day: energy, \
+mood, rest, sleep, food, company, help at home. Ignore any word or \
+phrase that does not fit that situation, because it is probably a \
+recognition error. Do not guess at new facts.
+
+Step 2. Write 3 short messages that Alice could choose to send to Bob.
+- Message 1 tells Bob how her day is, in general: for example \
+"Good day today", "Low-energy day", "Tough day today". Match how \
+good or bad Alice's answer sounds.
+- Message 2 is one practical thing Bob can do that fits her answer: \
+for example "Please call me tonight", "Could you bring dinner?", \
+"A short visit would help", "No need to worry".
+- Message 3 is a different option, so that Alice has a real choice: \
+for example "I need a quiet day", "Text me, don't call".
+Rules: Alice's own plain words, as she would say them to her brother. \
+3 to 6 words each. Bob must understand each one with no other \
+context. Never name a symptom, illness, medicine or medical detail. \
+If the answer is unclear, use gentle general messages.
+
+Reply as JSON: {{"meaning": "one short sentence", \
+"suggestions": ["...", "...", "..."]}}"""
 
 def suggest(note):
     """Ask the local LLM what the Patient could share. None: no answer."""
-    if LLM_MODEL == "off":
+    if LLM_MODEL == "off" or len(note.split()) < 3:  # Too little to go on
         return None
     body = json.dumps({
         "model": LLM_MODEL, "stream": False, "format": "json",
         "think": False, "keep_alive": "60m",
-        "options": {"temperature": 0.2, "num_predict": 80},
+        "options": {"temperature": 0.2, "num_predict": 160},
         "messages": [{
             "role": "user", "content": SUGGEST_PROMPT.format(note=note)}]})
     request = urllib.request.Request(
@@ -209,7 +231,7 @@ class Engage(aiko.Actor):
     def _suggest(self, note):                        # Not the Actor thread
         try:
             # Empty note: load the LLM
-            items = suggest(note or "Hello") if self._llm else None
+            items = suggest(note or "Load the model") if self._llm else None
         except Exception as exception:
             self.logger.error(f"Suggest failed: {exception}")
             items = None
