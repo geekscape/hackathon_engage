@@ -1,4 +1,4 @@
-# Project Engage: Pitch script (draft 3)
+# Project Engage: Pitch script (draft 4)
 
 Target: 3 minutes live over Zoom, one speaker. The Google slide deck
 has the same words in its speaker notes. Alice (Patient), Bob (her
@@ -6,33 +6,35 @@ brother) and Diana (her doctor) are fictional. "Ember" is a placeholder
 name for the device.
 
 The deck mirrors itself around the demonstration: slide 1 pairs with
-slide 10, slide 3 (what Alice needs) pairs with slide 9 (three
-promises).
+slide 10, slide 3 (Alice's three worries) pairs with slide 9 (three
+promises that answer them).
 
-## Introduction (slides 1-4, 15 seconds each)
+## Introduction (slides 1-4, 60 seconds)
 
-**Slide 1, 00:00. Engage: A check-in that comes to you**
+**Slide 1, 00:00, 5 seconds. Engage: A check-in that comes to you**
 
-> On a tough day, the hardest part of a wellbeing app is picking up the
-> phone. Engage is a check-in that comes to you.
+> Engage: a check-in that comes to you.
 
-**Slide 2, 00:15. The hardest part is picking up the phone**
+**Slide 2, 00:05, 15 seconds. The hardest part is picking up the phone**
 
-> For someone with a weakened immune system, tough days are when a
-> check-in matters most, and when an intimidating user interface stops
-> it. So why should the person who is unwell always have to start?
+> On a tough day, the hardest part is picking up the phone. For someone
+> with a weakened immune system, that is when a check-in matters most,
+> and when an intimidating user interface stops it. Why should the
+> person who is unwell always have to start?
 
-**Slide 3, 00:30. What Alice needs on a tough day**
+**Slide 3, 00:20, 15 seconds. Alice, on a tough day**
 
-> On a tough day, Alice needs three things. Someone else to make the
-> first move. To know her words stay hers. And nothing to buy, nothing
-> to learn.
+> This is Alice, on a tough day. "I don't have the energy to start."
+> "I don't want everyone to know." "I can't take on another gadget or
+> bill."
 
-**Slide 4, 00:45. A check-in that comes to Alice (diagram)**
+**Slide 4, 00:35, 25 seconds. A check-in that comes to Alice (diagram)**
 
-> Meet Alice. In her home is an Ember: a light, a small display, a
-> voice, part of the room. Her brother Bob reaches it with one tap.
-> Diana, her doctor, sees only what Alice sends.
+> In Alice's home is an Ember: a light, a small display, a voice. It is
+> part of the room, so there is nothing to pick up or unlock. Her
+> brother Bob reaches it with one tap from his phone. Diana, her
+> doctor, sees only what Alice chooses to send. Everything also works
+> from the SafeTrase app, so the Ember is optional.
 
 ## Demonstration (slide 5 as fallback, 01:00 - 01:59)
 
@@ -65,33 +67,33 @@ since last night."*
 *If time permits: Alice opens "For Diana", reviews the record, and only
 then shares it.*
 
-## Conclusion (slides 6-10, 15 seconds each)
+## Conclusion (slides 6-10, 60 seconds)
 
-**Slide 6, 02:00. The check-in starts with the people who care**
+**Slide 6, 02:00, 15 seconds. The check-in starts with the people who care**
 (judging: innovation, usefulness)
 
 > Today's wellbeing apps wait for the unwell person to open them. With
 > Engage, Bob starts, and Alice answers without touching anything. On
 > the worst days, that is the difference between a check-in and silence.
 
-**Slide 7, 02:15. Working today, on devices families know**
+**Slide 7, 02:15, 20 seconds. Working today, on devices families know**
 (judging: viability, technical)
 
-> What you saw is running today. It runs in Alice's home, so there is
-> no fee for each check-in. It works with off-the-shelf lights, or with
-> the app alone.
+> What you saw is running today. It is built on an open-source
+> framework made for devices in the home, so it runs in Alice's home
+> with no fee for each check-in. It works with off-the-shelf lights, or
+> with the app alone.
 
-**Slide 8, 02:30. SafeTrase can ship it; families will keep it**
+**Slide 8, 02:35, 10 seconds. SafeTrase can ship it; families will keep it**
 (judging: business, sustainability)
 
 > Engage fits inside the SafeTrase app that exists now. The Ember is a
-> gift from family, so it costs Alice nothing. With no subscription, it
-> keeps working.
+> gift from family, and with no subscription, it keeps working.
 
-**Slide 9, 02:45. Engage makes three promises**
+**Slide 9, 02:45, 10 seconds. Engage makes three promises**
 
-> Three promises. It comes to you. Your words stay yours. It costs
-> Alice nothing.
+> Three promises. It comes to you. Your words stay yours. It costs you
+> nothing.
 
 **Slide 10, 02:55. Checking in should not all be on Alice**
 
@@ -104,4 +106,7 @@ then shares it.*
 - Slide 8: name a real supporter or funding route if one is known.
 - If the demonstration runs long, go from slide 5 straight to slide 9.
 - Device name: Ember is a placeholder.
+- Slides 4 and 7: add a photograph of the working Ember and a screen
+  capture of what is running.
+- Decide how the screen share moves between slides and demonstration.
 - Record the fallback video of the demonstration before 2 pm.
