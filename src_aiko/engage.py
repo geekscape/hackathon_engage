@@ -13,7 +13,7 @@
 #   call()                 The trusted person calls the Patient
 #   reset()                Start again
 #
-# Shared state: from_name, note, shared,
+# Shared state: from_name, note, shared, transcript, ember, voice,
 #               status (idle notified listening answered shared calling error)
 #
 # Usage
@@ -46,10 +46,10 @@ class IkeaLights:
 class LifxTile:
     def heart(self): pass
     def off(self): pass
+    def enable(self, flag): pass
 
 def speak(text):
-    if TTS_ENABLED:
-        subprocess.run(["say", text], check=False)
+    subprocess.run(["say", text], check=False)
 
 _whisper = None
 
@@ -69,7 +69,10 @@ class Engage(aiko.Actor):
     def __init__(self, context):
         context.call_init(self, "Actor", context)
         self.share.update(
-            {"from_name": "", "status": "idle", "note": "", "shared": ""})
+            {"from_name": "", "status": "idle", "note": "", "shared": "",
+             "ember": "on", "voice": "on", "transcript": ""})
+        self._ember = True
+        self._voice = True
         self._ikea = None
         self._lifx = None
         aiko.do_discovery(
@@ -91,6 +94,7 @@ class Engage(aiko.Actor):
         self.ec_producer.update("from_name", name)
         self.ec_producer.update("note", "")
         self.ec_producer.update("shared", "")
+        self.ec_producer.update("transcript", "")
         self.ec_producer.update("status", "notified")
         self._lights(True)
         threading.Thread(
@@ -100,6 +104,25 @@ class Engage(aiko.Actor):
         """Listen to the Patient again. Wire form: (listen)"""
         threading.Thread(
             target=self._converse, args=(None,), daemon=True).start()
+
+    def ember_enable(self, flag):
+        """Turn the Ember hardware on or off. Wire form: (ember_enable on)"""
+        self._ember = str(flag) == "on"
+        self.ec_producer.update("ember", "on" if self._ember else "off")
+        if self._lifx:
+            self._lifx.enable("on" if self._ember else "off")
+        if not self._ember and self._ikea:
+            self._ikea.off("nil", "nil")
+
+    def voice_enable(self, flag):
+        """Turn speech in and out on or off. Wire form: (voice_enable on)"""
+        self._voice = str(flag) == "on"
+        self.ec_producer.update("voice", "on" if self._voice else "off")
+
+    def heard(self, text):
+        """What the microphone heard. Wire form: (heard text)"""
+        self.ec_producer.update("transcript", str(text))
+        self.alice_said(text)
 
     def alice_said(self, text):
         """The Patient's reply. It is her private note until she shares.
@@ -130,6 +153,7 @@ class Engage(aiko.Actor):
         self.ec_producer.update("from_name", "")
         self.ec_producer.update("note", "")
         self.ec_producer.update("shared", "")
+        self.ec_producer.update("transcript", "")
         self.ec_producer.update("status", "idle")
         self._lights(False)
 
@@ -137,7 +161,9 @@ class Engage(aiko.Actor):
         self.ec_producer.update("status", status)
 
     def _converse(self, name):                       # Not the Actor thread
-        if name:
+        if not self._voice:
+            return
+        if name and TTS_ENABLED:
             speak(f"{name} is thinking of you. How are you today?")
         if not STT_ENABLED:
             return
@@ -149,11 +175,13 @@ class Engage(aiko.Actor):
             self._post_message(aiko.ActorTopic.IN, "_set_status", ["error"])
             return
         if text.strip():
-            self._post_message(aiko.ActorTopic.IN, "alice_said", [text.strip()])
+            self._post_message(aiko.ActorTopic.IN, "heard", [text.strip()])
         else:
             self._post_message(aiko.ActorTopic.IN, "_set_status", ["notified"])
 
     def _lights(self, on):
+        if not self._ember:
+            return
         if self._ikea:
             if on:
                 self._ikea.on("nil", "nil", 0, 1.0, 80)  # Red glow

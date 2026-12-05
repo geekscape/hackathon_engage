@@ -35,7 +35,7 @@ PHONE_CSS = """
   #MainMenu, footer { display: none !important; }
 
   .stApp { background: radial-gradient(circle at 50% 30%, #3a3a44, #121216); }
-  .block-container { max-width: 940px; padding-top: 1.5rem; }
+  .block-container { max-width: 1080px; padding-top: 1rem; }
 
   /* Name above each phone */
   .phone-label { text-align: center; color: #d8d8de; font-size: 1.1rem;
@@ -82,6 +82,27 @@ PHONE_CSS = """
   @keyframes pulse { 0%, 100% { transform: scale(1); }
                      50% { transform: scale(1.18); } }
 
+  /* Tell the two phones apart: Bob pale blue, Alice pale green */
+  .st-key-phone_bob { background: #edf4ff; }
+  .st-key-phone_alice { background: #edf9ef; }
+
+  /* Ember hardware replica, above Alice's phone */
+  .ember-space { height: 128px; }
+  .ember { display: flex; justify-content: center; gap: 6px;
+    height: 62px; margin-top: 6px; }
+  .ember .tile { display: grid; grid-template-columns: repeat(8, 6px);
+    grid-auto-rows: 6px; gap: 1px; padding: 2px; background: #0d0d0f;
+    border-radius: 3px; }
+  .ember-label { text-align: center; color: #9a9aa4; font-size: 0.85rem;
+    margin: 4px 0 2px 0; }
+  .st-key-ember_box, .st-key-voice_box { width: 390px; max-width: 100%;
+    margin: 0 auto; }
+  .st-key-ember_box label p, .st-key-voice_box label p,
+  .st-key-voice_box input { color: #d8d8de !important; }
+  .st-key-voice_box input { background: #26262c !important;
+    -webkit-text-fill-color: #d8d8de !important; }
+  .st-key-voice_box { margin-top: 0.75rem; }
+
   /* Presenter controls, small and out of the way */
   .st-key-presenter { max-width: 300px; margin: 0.75rem auto 0 auto; }
   .st-key-presenter button { background: transparent; color: #9a9aa4;
@@ -93,7 +114,10 @@ st.markdown(PHONE_CSS, unsafe_allow_html=True)
 VOICE_ANSWER = "I'm tired today, and I've had a sore throat since last night."
 LAST_STEP = 4
 
-from aiko_bridge import Bridge
+import time
+
+from aiko_bridge import Bridge                 # Adds src_aiko to the path
+from ember_frames import TILE_COUNT, frame, tile_pixels
 
 @st.cache_resource
 def get_bridge():
@@ -113,6 +137,8 @@ state.setdefault("step", 0)
 state.setdefault("note", "")
 state.setdefault("shared", [])
 state.setdefault("actor_note", "")
+state.setdefault("actor_ember", "")
+state.setdefault("actor_voice", "")
 
 
 def sync():
@@ -124,6 +150,34 @@ def sync():
         state.note = note
     shared = str(engage_state.get("shared", ""))
     state.shared = shared.split(", ") if shared else []
+    for name in ("ember", "voice"):     # Switches follow the Actor's state
+        value = str(engage_state.get(name, "on"))
+        if value != state[f"actor_{name}"]:
+            state[f"actor_{name}"] = value
+            state[f"{name}_on"] = value == "on"
+
+
+def ember_changed():
+    bridge.engage.ember_enable("on" if state.ember_on else "off")
+
+
+def voice_changed():
+    bridge.engage.voice_enable("on" if state.voice_on else "off")
+
+
+def ember_replica():
+    status = bridge.state.get("status", "idle")
+    if state.get("ember_on", True):
+        rows = frame(time.time(), status in ("notified", "listening"))
+    else:
+        rows = [[(27, 27, 31)] * 40] * 8
+    tiles = "".join(
+        '<div class="tile">' + "".join(
+            f'<i style="background:rgb{rgb}"></i>'
+            for rgb in tile_pixels(rows, tile)) + "</div>"
+        for tile in range(TILE_COUNT))
+    html(f'<div class="ember">{tiles}</div>'
+         '<div class="ember-label">Ember hardware replica</div>')
 
 
 def go_to(step):
@@ -219,15 +273,29 @@ def demo():
         st.warning("Waiting for the Engage Actor: ./src_aiko/engage.py")
         return
     sync()
-    left, right = st.columns(2)
+    left, right = st.columns(2, gap="large")
     with left:
+        html('<div class="ember-space"></div>')
         html('<div class="phone-label">Bob</div>')
         with st.container(key="phone_bob"):
             bob_phone()
     with right:
+        ember_replica()
+        with st.container(key="ember_box"):
+            st.checkbox("Ember enabled", key="ember_on",
+                        on_change=ember_changed)
         html('<div class="phone-label">Alice</div>')
         with st.container(key="phone_alice"):
             alice_phone()
+        with st.container(key="voice_box"):
+            st.checkbox("Voice enabled: speak to Alice and listen",
+                        key="voice_on", on_change=voice_changed)
+            if state.get("voice_on", True):
+                listening = bridge.state.get("status") == "listening"
+                st.text_input(
+                    "Live voice transcription", disabled=True,
+                    value="Listening ..." if listening
+                    else str(bridge.state.get("transcript", "")))
 
     with st.container(key="presenter"):
         back, forward = st.columns(2)
