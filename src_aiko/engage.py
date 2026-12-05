@@ -24,11 +24,15 @@
 #   ENGAGE_STT=off            Do not listen
 #   ENGAGE_LISTEN_SECONDS=5   Length of the recording
 #   ENGAGE_WHISPER=base       faster-whisper model name
+#   ENGAGE_LLM=gemma4:e2b     Ollama model that suggests what to share
+#                             "off": use the fixed suggestions
 
+import json
 import os
 import re
 import subprocess
 import threading
+import urllib.request
 
 import aiko_services as aiko
 
@@ -36,6 +40,35 @@ LISTEN_SECONDS = float(os.environ.get("ENGAGE_LISTEN_SECONDS", "5"))
 STT_ENABLED = os.environ.get("ENGAGE_STT", "on") != "off"
 TTS_ENABLED = os.environ.get("ENGAGE_TTS", "on") != "off"
 WHISPER_MODEL = os.environ.get("ENGAGE_WHISPER", "base")
+LLM_MODEL = os.environ.get("ENGAGE_LLM", "gemma4:e2b")
+LLM_URL = "http://localhost:11434/api/chat"
+SUGGESTIONS = ["Thank you for checking in", "Call me"]   # When no LLM answers
+SUGGEST_PROMPT = """Alice is unwell at home. Her brother Bob asked how she \
+is. Alice said: "{note}"
+Write 3 short messages Alice could choose to send to Bob. Each is at most \
+5 words, in Alice's voice. The first says how her day is in general. The \
+others say what she would like from Bob. They must fit what Alice said. \
+Never mention a symptom, illness or medical detail.
+Reply as JSON: {{"suggestions": ["...", "...", "..."]}}"""
+
+def suggest(note):
+    """Ask the local LLM what the Patient could share. None: no answer."""
+    if LLM_MODEL == "off":
+        return None
+    body = json.dumps({
+        "model": LLM_MODEL, "stream": False, "format": "json",
+        "think": False, "keep_alive": "60m",
+        "options": {"temperature": 0.2, "num_predict": 80},
+        "messages": [{
+            "role": "user", "content": SUGGEST_PROMPT.format(note=note)}]})
+    request = urllib.request.Request(
+        LLM_URL, body.encode(), {"Content-Type": "application/json"})
+    with urllib.request.urlopen(request, timeout=20) as response:
+        content = json.loads(response.read())["message"]["content"]
+    items = [
+        re.sub(r"[^A-Za-z0-9 '!?]", "", str(item)).strip()
+        for item in json.loads(content)["suggestions"]]
+    return [item for item in items if item][:3] or None
 
 # Remote proxies need only the method names
 
@@ -70,7 +103,8 @@ class Engage(aiko.Actor):
         context.call_init(self, "Actor", context)
         self.share.update(
             {"from_name": "", "status": "idle", "note": "", "shared": "",
-             "ember": "on", "voice": "on", "transcript": ""})
+             "suggestions": "", "ember": "on", "voice": "on", "transcript": ""})
+        threading.Thread(target=self._suggest, args=("",), daemon=True).start()
         self._ember = True
         self._voice = True
         self._ikea = None
@@ -131,7 +165,10 @@ class Engage(aiko.Actor):
         Shared state: note, status
         """
         self.ec_producer.update("note", str(text))
+        self.ec_producer.update("suggestions", "")
         self.ec_producer.update("status", "answered")
+        threading.Thread(
+            target=self._suggest, args=(str(text),), daemon=True).start()
         self._lights(False)
         self.logger.info(f"Alice: {text}")
 
@@ -156,6 +193,19 @@ class Engage(aiko.Actor):
         self.ec_producer.update("transcript", "")
         self.ec_producer.update("status", "idle")
         self._lights(False)
+
+    def _set_suggestions(self, suggestions):
+        self.ec_producer.update("suggestions", str(suggestions))
+
+    def _suggest(self, note):                        # Not the Actor thread
+        try:
+            items = suggest(note or "Hello")         # Empty note: load the LLM
+        except Exception as exception:
+            self.logger.error(f"Suggest failed: {exception}")
+            items = None
+        if note:
+            self._post_message(aiko.ActorTopic.IN, "_set_suggestions",
+                               ["|".join(items or SUGGESTIONS)])
 
     def _set_status(self, status):
         self.ec_producer.update("status", status)

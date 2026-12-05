@@ -28,29 +28,32 @@ HEART = [
 HEART_BRIGHT = (255, 25, 45)
 HEART_DIM = (120, 10, 25)
 
-# Colour, then speed and phase of the drift across and down the chain
+# Colour, then speed and phase of the drift across and down the chain.
+# A blob crosses the chain in 10 to 20 seconds.
 BLOBS = [
-    ((30, 90, 200),   0.050, 0.0, 0.071, 1.0),
-    ((20, 160, 170),  0.083, 2.1, 0.059, 3.3),
-    ((60, 170, 90),   0.067, 4.0, 0.097, 0.4),
-    ((240, 140, 40),  0.043, 5.2, 0.081, 2.2),
-    ((90, 150, 230),  0.101, 1.3, 0.047, 5.0),
-    ((250, 175, 90),  0.059, 3.1, 0.113, 4.1)]
+    ((10, 60, 230),   0.155, 0.0, 0.215, 1.0),      # Deep blue
+    ((0, 190, 200),   0.235, 2.1, 0.185, 3.3),      # Teal
+    ((30, 200, 60),   0.195, 4.0, 0.295, 0.4),      # Green
+    ((255, 110, 0),   0.135, 5.2, 0.245, 2.2),      # Orange
+    ((70, 150, 255),  0.305, 1.3, 0.145, 5.0),      # Sky blue
+    ((255, 170, 30),  0.175, 3.1, 0.335, 4.1)]      # Amber
 
 def ambient(t):
     centers = [
         (color,
-         (WIDTH - 1) / 2 * (1 + math.sin(t * fx + px)),
-         (TILE_SIZE - 1) / 2 * (1 + math.sin(t * fy + py)))
+         (WIDTH - 1) / 2 * (1 + 1.1 * math.sin(t * fx + px)),
+         (TILE_SIZE - 1) / 2 * (1 + 1.3 * math.sin(t * fy + py)),
+         1 + 0.35 * math.sin(t * fx * 1.7 + py))         # Blob breathes
         for color, fx, px, fy, py in BLOBS]
     rows = []
     for y in range(TILE_SIZE):
         row = []
         for x in range(WIDTH):
             total = red = green = blue = 0.0
-            for color, cx, cy in centers:
+            for color, cx, cy, size in centers:
                 weight = math.exp(
-                    -((x - cx) ** 2) / 60.0 - ((y - cy) ** 2) / 14.0) + 1e-6
+                    -((x - cx) ** 2 + 3 * (y - cy) ** 2) / (22.0 * size))
+                weight = weight ** 2 + 1e-30     # The nearest blob dominates
                 total += weight
                 red += weight * color[0]
                 green += weight * color[1]

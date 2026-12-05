@@ -44,8 +44,8 @@ PHONE_CSS = """
   /* Phone frame */
   .st-key-phone_bob, .st-key-phone_alice {
     position: relative; box-sizing: border-box;
-    width: 390px !important; max-width: 100%; height: 780px; max-height: 82vh;
-    min-height: min(780px, 82vh); flex: none;
+    width: 390px !important; max-width: 100%; height: 640px; max-height: 70vh;
+    min-height: min(640px, 70vh); flex: none;
     margin: 0 auto; padding: 3.5rem 1.5rem 2rem 1.5rem;
     overflow-y: auto; scrollbar-width: none;
     background: #ffffff; color: #222;
@@ -88,6 +88,7 @@ PHONE_CSS = """
 
   /* Ember hardware replica, above Alice's phone */
   .ember-space { height: 128px; }
+  .ember i { transition: background-color 1s linear; }
   .ember { display: flex; justify-content: center; gap: 6px;
     height: 62px; margin-top: 6px; }
   .ember .tile { display: grid; grid-template-columns: repeat(8, 6px);
@@ -98,8 +99,9 @@ PHONE_CSS = """
   .st-key-ember_box, .st-key-voice_box { width: 390px; max-width: 100%;
     margin: 0 auto; }
   .st-key-ember_box label p, .st-key-voice_box label p,
-  .st-key-voice_box input { color: #d8d8de !important; }
-  .st-key-voice_box input { background: #26262c !important;
+  
+  .st-key-voice_box textarea { color: #d8d8de !important; }
+    .st-key-voice_box textarea { background: #26262c !important;
     -webkit-text-fill-color: #d8d8de !important; }
   .st-key-voice_box { margin-top: 0.75rem; }
 
@@ -137,6 +139,8 @@ state.setdefault("step", 0)
 state.setdefault("note", "")
 state.setdefault("shared", [])
 state.setdefault("actor_note", "")
+state.setdefault("actor_suggestions", "")
+state.setdefault("suggestions", [])
 state.setdefault("actor_ember", "")
 state.setdefault("actor_voice", "")
 
@@ -150,6 +154,12 @@ def sync():
         state.note = note
     shared = str(engage_state.get("shared", ""))
     state.shared = shared.split(", ") if shared else []
+    suggestions = str(engage_state.get("suggestions", ""))
+    if suggestions != state.actor_suggestions:      # New note, new choices
+        state.actor_suggestions = suggestions
+        state.suggestions = suggestions.split("|") if suggestions else []
+        for index in range(len(state.suggestions)):
+            state[f"share_{index}"] = True
     for name in ("ember", "voice"):     # Switches follow the Actor's state
         value = str(engage_state.get(name, "on"))
         if value != state[f"actor_{name}"]:
@@ -200,9 +210,9 @@ def listen():
 
 
 def share():
-    bridge.engage.share_with(", ".join(item for item, wanted in (
-        ("Low-energy day", state.get("share_status", True)),
-        ("Call me", state.get("share_call", True))) if wanted))
+    bridge.engage.share_with(", ".join(
+        item for index, item in enumerate(state.suggestions)
+        if state.get(f"share_{index}", True)))
 
 
 def html(text):
@@ -252,10 +262,12 @@ def alice_phone():
         st.text_area("Your note", key="note", label_visibility="collapsed")
         html('<div class="private">🔒 Private. Only you can see this.</div>')
         st.markdown("**Choose what Bob sees**")
-        st.checkbox("Low-energy day", value=True, key="share_status")
-        st.checkbox("Call me", value=True, key="share_call")
+        if not state.suggestions:
+            st.caption("Finding words that fit your note ...")
+        for index, item in enumerate(state.suggestions):
+            st.checkbox(item, key=f"share_{index}")
         st.button("Share with Bob", key="alice_share", type="primary",
-                  on_click=share)
+                  on_click=share, disabled=not state.suggestions)
     else:
         shared = " · ".join(state.shared) or "nothing"
         html(f'<div class="card">Bob sees: <b>{shared}</b></div>')
@@ -292,8 +304,8 @@ def demo():
                         key="voice_on", on_change=voice_changed)
             if state.get("voice_on", True):
                 listening = bridge.state.get("status") == "listening"
-                st.text_input(
-                    "Live voice transcription", disabled=True,
+                st.text_area(
+                    "Live voice transcription", disabled=True, height=122,
                     value="Listening ..." if listening
                     else str(bridge.state.get("transcript", "")))
 
