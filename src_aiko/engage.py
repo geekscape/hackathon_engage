@@ -1,0 +1,143 @@
+#!/usr/bin/env python3
+#
+# Engage: the Actor that owns the check-in between a trusted person and
+# the Patient. The web page and the lights are only views of its state.
+#
+# Flow
+# ~~~~
+#   thinking_of_you(name)  Lights glow, a voice tells the Patient, then the
+#                          microphone listens and the reply is transcribed
+#   alice_said(text)       The Patient's reply (spoken, or one button)
+#   reset()                Start again
+#
+# Shared state: from_name, status (idle notified listening replied error),
+#               alice_message
+#
+# Usage
+# ~~~~~
+#   ./src_aiko/engage.py
+#
+#   ENGAGE_TTS=off            Do not speak
+#   ENGAGE_STT=off            Do not listen
+#   ENGAGE_LISTEN_SECONDS=5   Length of the recording
+#   ENGAGE_WHISPER=base       faster-whisper model name
+
+import os
+import re
+import subprocess
+import threading
+
+import aiko_services as aiko
+
+LISTEN_SECONDS = float(os.environ.get("ENGAGE_LISTEN_SECONDS", "5"))
+STT_ENABLED = os.environ.get("ENGAGE_STT", "on") != "off"
+TTS_ENABLED = os.environ.get("ENGAGE_TTS", "on") != "off"
+WHISPER_MODEL = os.environ.get("ENGAGE_WHISPER", "base")
+
+# Remote proxies need only the method names
+
+class IkeaLights:
+    def on(self, name, device_id, hue, saturation, brightness): pass
+    def off(self, name, device_id): pass
+
+class LifxTile:
+    def heart(self): pass
+    def off(self): pass
+
+def speak(text):
+    if TTS_ENABLED:
+        subprocess.run(["say", text], check=False)
+
+_whisper = None
+
+def listen(seconds):
+    global _whisper
+    import sounddevice
+    from faster_whisper import WhisperModel
+    if _whisper is None:
+        _whisper = WhisperModel(WHISPER_MODEL, compute_type="int8")
+    audio = sounddevice.rec(
+        int(seconds * 16000), samplerate=16000, channels=1, dtype="float32")
+    sounddevice.wait()
+    segments, _ = _whisper.transcribe(audio.flatten(), language="en")
+    return " ".join(segment.text.strip() for segment in segments)
+
+class Engage(aiko.Actor):
+    def __init__(self, context):
+        context.call_init(self, "Actor", context)
+        self.share.update(
+            {"from_name": "", "status": "idle", "alice_message": ""})
+        self._ikea = None
+        self._lifx = None
+        aiko.do_discovery(
+            IkeaLights,
+            aiko.ServiceFilter("*", "ikea_lights", "*", "*", "*", "*"),
+            lambda details, proxy: setattr(self, "_ikea", proxy),
+            lambda details: setattr(self, "_ikea", None))
+        aiko.do_discovery(
+            LifxTile, aiko.ServiceFilter("*", "lifx_tile", "*", "*", "*", "*"),
+            lambda details, proxy: setattr(self, "_lifx", proxy),
+            lambda details: setattr(self, "_lifx", None))
+
+    def thinking_of_you(self, name):
+        """A trusted person checks in on the Patient.
+
+        Wire form: (thinking_of_you name)
+        Shared state: from_name, status, alice_message
+        """
+        self.ec_producer.update("from_name", name)
+        self.ec_producer.update("alice_message", "")
+        self.ec_producer.update("status", "notified")
+        self._lights(True)
+        threading.Thread(
+            target=self._converse, args=(name,), daemon=True).start()
+
+    def alice_said(self, text):
+        """The Patient's reply, shared with the trusted person.
+
+        Wire form: (alice_said text)
+        Shared state: alice_message, status
+        """
+        self.ec_producer.update("alice_message", str(text))
+        self.ec_producer.update("status", "replied")
+        self._lights(False)
+        self.logger.info(f"Alice: {text}")
+
+    def reset(self):
+        """Wire form: (reset)"""
+        self.ec_producer.update("from_name", "")
+        self.ec_producer.update("alice_message", "")
+        self.ec_producer.update("status", "idle")
+        self._lights(False)
+
+    def _set_status(self, status):
+        self.ec_producer.update("status", status)
+
+    def _converse(self, name):                       # Not the Actor thread
+        speak(f"{name} is thinking of you. How are you today?")
+        if not STT_ENABLED:
+            return
+        self._post_message(aiko.ActorTopic.IN, "_set_status", ["listening"])
+        try:
+            text = re.sub(r"[^A-Za-z0-9 ,.?!]", "", listen(LISTEN_SECONDS))
+        except Exception as exception:
+            self.logger.error(f"Listen failed: {exception}")
+            self._post_message(aiko.ActorTopic.IN, "_set_status", ["error"])
+            return
+        if text.strip():
+            self._post_message(aiko.ActorTopic.IN, "alice_said", [text.strip()])
+        else:
+            self._post_message(aiko.ActorTopic.IN, "_set_status", ["notified"])
+
+    def _lights(self, on):
+        if self._ikea:
+            if on:
+                self._ikea.on("nil", "nil", 0, 1.0, 80)  # Red glow
+            else:
+                self._ikea.off("nil", "nil")
+        if self._lifx:
+            self._lifx.heart() if on else self._lifx.off()
+
+if __name__ == "__main__":
+    engage = aiko.compose_instance(Engage, aiko.actor_args("engage"))
+    aiko.process.run()

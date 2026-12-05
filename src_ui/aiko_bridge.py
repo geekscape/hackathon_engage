@@ -1,7 +1,7 @@
 # Engage: bridge between the Streamlit process and Aiko Services
 #
 # Makes the Streamlit server process an Aiko Services process.
-# - Page to Actor: remote function calls on the discovered "ember" proxy
+# - Page to Actor: remote function calls on the discovered "engage" proxy
 # - Actor to page: the Actor's shared state, mirrored into "state"
 #
 # Usage
@@ -20,7 +20,7 @@ import threading
 import aiko_services as aiko
 
 sys.path.append(os.path.join(os.path.dirname(__file__), "..", "src_aiko"))
-from ember import Ember
+from engage import Engage
 
 class EngageUI(aiko.Actor):
     def __init__(self, context):
@@ -28,25 +28,25 @@ class EngageUI(aiko.Actor):
 
 class Bridge:
     def __init__(self):
-        self.ember = None       # Remote proxy, None until discovered
-        self.state = {}         # Mirror of the Ember Actor's shared state
+        self.engage = None      # Remote proxy, None until discovered
+        self.state = {}         # Mirror of the Engage Actor's shared state
         self._consumer = None
 
         self._actor = aiko.compose_instance(
             EngageUI, aiko.actor_args("engage_ui"))
         aiko.do_discovery(
-            Ember, aiko.ServiceFilter("*", "ember", "*", "*", "*", "*"),
-            self._ember_add_handler, self._ember_remove_handler)
+            Engage, aiko.ServiceFilter("*", "engage", "*", "*", "*", "*"),
+            self._add_handler, self._remove_handler)
         threading.Thread(target=aiko.process.run, daemon=True).start()
 
-    def _ember_add_handler(self, service_details, ember):
+    def _add_handler(self, service_details, engage):
         topic_path = service_details[0]
         self._consumer = aiko.ECConsumer(
             self._actor, 0, self.state, f"{topic_path}/control")
-        self.ember = ember
+        self.engage = engage
 
-    def _ember_remove_handler(self, service_details):
-        self.ember = None
+    def _remove_handler(self, service_details):
+        self.engage = None
         if self._consumer:
             self._consumer.terminate()
             self._consumer = None

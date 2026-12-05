@@ -1,2 +1,5 @@
 aiko_services
+faster-whisper
+lifxlan
+sounddevice
 streamlit

@@ -27,13 +27,20 @@ Aiko Services needs `mosquitto` and `aiko_registrar` running.
 
 ## Run
 
+Each command in its own terminal, with `mosquitto` and `aiko_registrar`
+running:
+
 ```bash
-venv/bin/streamlit run src_ui/app.py   # Web page
-venv/bin/python src_aiko/ember.py      # Ember Actor
-venv/bin/python src_aiko/ember_client.py Bob  # Remote call to the Actor
+venv/bin/python src_aiko/lifx_tile.py   # Optional: LIFX Tile heart
+venv/bin/python src_aiko/engage.py      # Check-in, voice, microphone
+venv/bin/streamlit run src_ui/app.py    # Web page
 ```
 
-To use a mobile phone, open the "Network URL" that Streamlit prints.
+Open the page twice: `?role=bob` and `?role=alice`. To use a mobile
+phone, open the "Network URL" that Streamlit prints.
+
+The Ikea light is the `ikea_lights` Actor from the home-automation
+repository. Engage finds it when it is running.
 
 ## Design
 
