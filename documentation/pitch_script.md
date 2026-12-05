@@ -1,4 +1,4 @@
-# Project Engage: Pitch script (draft 4)
+# Project Engage: Pitch script (draft 5, final demonstration)
 
 Target: 3 minutes live over Zoom, one speaker. The Google slide deck
 has the same words in its speaker notes. Alice (Patient), Bob (her
@@ -44,7 +44,9 @@ promises that answer them).
 
 > In Alice's home, her Ember shows a pulsing heart, and says so.
 
-*Action: the Ember speaks: "Bob is thinking of you. How are you today?"*
+*Action: point to the Ember replica above Alice's phone, or to the real
+Tiles if the camera shows them. The Ember speaks: "Bob is thinking of
+you. How are you today?"*
 
 > Alice does not pick up anything. She just answers.
 
@@ -57,15 +59,17 @@ since last night."*
 
 *Action: show Alice's page. Point to the "Private" label and the note.*
 
-> Alice chooses what Bob sees. One thing: "low-energy day, call me".
-> Not the sore throat.
+> Engage suggests a few short messages that fit what she said. None
+> mentions the sore throat. Alice ticks the ones she wants Bob to see.
 
-*Action: Alice shares. Switch to Bob's page.*
+*Action: wait about 2 seconds for the suggestions. Alice unticks one,
+then shares. Point to Bob's phone.*
 
 > Bob sees her signal, not her symptoms. So he calls his sister.
 
-*If time permits: Alice opens "For Diana", reviews the record, and only
-then shares it.*
+*If the microphone does not hear Alice, press "Next ▸" under the
+phones. The recording takes 5 seconds and the suggestions about 2, so
+the minute is tight.*
 
 ## Conclusion (slides 6-10, 60 seconds)
 
@@ -79,10 +83,11 @@ then shares it.*
 **Slide 7, 02:15, 20 seconds. Working today, on devices families know**
 (judging: viability, technical)
 
-> What you saw is running today. It is built on an open-source
-> framework made for devices in the home, so it runs in Alice's home
-> with no fee for each check-in. It works with off-the-shelf lights, or
-> with the app alone.
+> What you saw is running today, and everything Alice said stayed on
+> this laptop: the speech and the language model run locally. It is
+> built on an open-source framework made for devices in the home, so
+> there is no fee for each check-in. It works with off-the-shelf
+> lights, or with the app alone.
 
 **Slide 8, 02:35, 10 seconds. SafeTrase can ship it; families will keep it**
 (judging: business, sustainability)
@@ -101,12 +106,16 @@ then shares it.*
 
 ## Open points
 
-- Slide 7: "What you saw is running today" must be true at 2 pm, or
-  the line changes.
+- Slide 4: Diana's view is the concept. It is not built, and it is not
+  in the demonstration.
+- Slide 7 is 5 to 6 seconds longer. Take them from the demonstration,
+  or drop the last sentence of slide 7.
 - Slide 8: name a real supporter or funding route if one is known.
 - If the demonstration runs long, go from slide 5 straight to slide 9.
 - Device name: Ember is a placeholder.
 - Slides 4 and 7: add a photograph of the working Ember and a screen
   capture of what is running.
 - Decide how the screen share moves between slides and demonstration.
-- Record the fallback video of the demonstration before 2 pm.
+- Record the fallback video of the demonstration.
+- Start `engage.py` at least 20 seconds before the pitch, so that the
+  language model is loaded.

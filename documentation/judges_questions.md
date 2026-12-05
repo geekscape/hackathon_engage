@@ -1,15 +1,14 @@
 # Project Engage: Judges' questions
 
 Four minutes of questions follow the pitch. Each answer is one or two
-sentences. Answers marked [confirm] depend on what the demonstration
-does by 2 pm.
+sentences.
 
 ## Raised by the team
 
 **How will the software be run locally?**
-The speech and note-tidying models are small enough for a phone or a
-low-cost home hub. Today they run on a laptop. Nothing Alice says
-needs to leave her home unless she shares it. [confirm]
+It already is. Speech recognition and a small language model run on
+this laptop today, and nothing Alice says leaves it. Both are small
+enough for a low-cost home hub.
 
 **How hard is it to install the hardware?**
 No hardware is needed: the phone or desktop page does everything.
@@ -38,16 +37,24 @@ hours. A check-in is an invitation, not a demand. [design intent, not
 built]
 
 **What if the speech recognition gets it wrong?**
-The note is always editable, and Alice reviews it before anything is
-shared. The one-button check-in needs no speech.
+The language model is told that the transcript may contain errors,
+and it ignores words that do not fit. The note is always editable, and
+Alice reviews it before anything is shared. The one-button check-in
+needs no speech.
 
 **Does the AI interpret symptoms?**
-No. It tidies Alice's own words into a short note. It does not
-diagnose or recommend treatment.
+No. Alice's words become her private note, and the AI suggests short
+messages for Bob that deliberately leave out symptoms. Alice chooses
+which to send. It does not diagnose or recommend treatment.
 
 **Is AI necessary?**
-No. The one-button check-in and the shared signal work without it. AI
-only makes the spoken note shorter and clearer.
+No. With the language model switched off, Alice gets fixed choices,
+and the one-button check-in needs no speech. AI only makes the choices
+fit what she said.
+
+**Could the suggestions leak something Alice wants private?**
+The language model is instructed never to name a symptom. Bob sees
+nothing until Alice presses Share, and she can untick any message.
 
 **What does it cost to run?**
 Local processing means no cloud fee for each check-in. The optional
@@ -72,8 +79,17 @@ It shows symbols and colour, not text or health details. Alice chooses
 what it shows.
 
 **What did you build today, and what is mocked?**
-[confirm at 2 pm: list what is live and what is simulated]
+Live: the check-in flow, speech in and out, the local language model's
+suggestions, the Ember on five LIFX Tiles and an Ikea light. Both
+phones are on one page for the demonstration. Not built: the doctor's
+view, quiet hours, accounts and storage.
 
 **What technology is it built on?**
 Only if asked: Aiko Services, an open-source framework for distributed
 Pipelines and Actors that runs at the edge, with a Streamlit web page.
+Speech recognition is faster-whisper, the language model runs on
+Ollama, and the Ember is a chain of LIFX Tiles.
+
+**Which language model, and what does it need?**
+Only if asked: an open model of about 8 GB, which answers in about 2
+seconds on a laptop. A smaller one answers in under half a second.
