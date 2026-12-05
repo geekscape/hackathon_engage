@@ -88,7 +88,7 @@ def suggest(note):
     with urllib.request.urlopen(request, timeout=20) as response:
         content = json.loads(response.read())["message"]["content"]
     items = [
-        re.sub(r"[^A-Za-z0-9 '!?]", "", str(item)).strip()
+        re.sub(r"[^A-Za-z0-9 '!?-]", "", str(item)).strip()
         for item in json.loads(content)["suggestions"]]
     return [item for item in items if item][:3] or None
 
