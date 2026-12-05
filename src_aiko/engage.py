@@ -9,12 +9,18 @@
 #                          microphone listens and the reply is transcribed
 #   listen()               Listen to the Patient again
 #   alice_said(text)       The Patient's reply becomes her private note
+#   save_note(text)        The Patient saves her note to her private log
 #   share_with(items)      The Patient chooses what the trusted person sees
 #   call()                 The trusted person calls the Patient
 #   reset()                Start again
 #
-# Shared state: from_name, note, shared,
+# Shared state: from_name, note, shared, log (JSON list of saved notes,
+#               newest first),
 #               status (idle notified listening answered shared calling error)
+#
+# Shared values are JSON, then URL quoted, because a value sent on to the
+# web page must be one non-empty word: "" is sent as "%22%22" and
+# "Low-energy day" as "%22Low-energy%20day%22". Read with decode().
 #
 # Usage
 # ~~~~~
@@ -25,8 +31,10 @@
 #   ENGAGE_LISTEN_SECONDS=5   Length of the recording
 #   ENGAGE_WHISPER=base       faster-whisper model name
 
+import json
 import os
 import re
+from urllib.parse import quote, unquote
 import subprocess
 import threading
 
@@ -36,6 +44,16 @@ LISTEN_SECONDS = float(os.environ.get("ENGAGE_LISTEN_SECONDS", "5"))
 STT_ENABLED = os.environ.get("ENGAGE_STT", "on") != "off"
 TTS_ENABLED = os.environ.get("ENGAGE_TTS", "on") != "off"
 WHISPER_MODEL = os.environ.get("ENGAGE_WHISPER", "base")
+
+
+def encode(value):
+    return quote(json.dumps(value), safe="")
+
+def decode(value):
+    try:
+        return json.loads(unquote(str(value)))
+    except ValueError:
+        return value
 
 # Remote proxies need only the method names
 
@@ -68,8 +86,9 @@ def listen(seconds):
 class Engage(aiko.Actor):
     def __init__(self, context):
         context.call_init(self, "Actor", context)
-        self.share.update(
-            {"from_name": "", "status": "idle", "note": "", "shared": ""})
+        self.share.update({name: encode(value) for name, value in {
+            "from_name": "", "status": "idle", "note": "", "shared": "",
+            "log": []}.items()})
         self._ikea = None
         self._lifx = None
         aiko.do_discovery(
@@ -88,10 +107,10 @@ class Engage(aiko.Actor):
         Wire form: (thinking_of_you name)
         Shared state: from_name, status, alice_message
         """
-        self.ec_producer.update("from_name", name)
-        self.ec_producer.update("note", "")
-        self.ec_producer.update("shared", "")
-        self.ec_producer.update("status", "notified")
+        self._update("from_name", name)
+        self._update("note", "")
+        self._update("shared", "")
+        self._update("status", "notified")
         self._lights(True)
         threading.Thread(
             target=self._converse, args=(name,), daemon=True).start()
@@ -107,10 +126,25 @@ class Engage(aiko.Actor):
         Wire form: (alice_said text)
         Shared state: note, status
         """
-        self.ec_producer.update("note", str(text))
-        self.ec_producer.update("status", "answered")
+        self._update("note", str(text))
+        self._update("status", "answered")
         self._lights(False)
         self.logger.info(f"Alice: {text}")
+
+    def save_note(self, text):
+        """The Patient saves her note to her private log. Nobody else sees it.
+
+        Wire form: (save_note text)
+        Shared state: note, log
+        """
+        note = " ".join(str(text).split())
+        if not note:
+            return
+        self._update("note", note)
+        entries = list(decode(self.share.get("log")) or [])
+        if entries[:1] != [note]:                    # Skip a repeated save
+            entries.insert(0, note)
+        self._update("log", entries)
 
     def share_with(self, items=""):
         """The Patient chooses what the trusted person sees.
@@ -118,23 +152,27 @@ class Engage(aiko.Actor):
         Wire form: (share_with items)
         Shared state: shared, status
         """
-        self.ec_producer.update("shared", str(items))
-        self.ec_producer.update("status", "shared")
+        self._update("shared", str(items))
+        self._update("status", "shared")
 
     def call(self):
         """The trusted person calls the Patient. Wire form: (call)"""
-        self.ec_producer.update("status", "calling")
+        self._update("status", "calling")
 
     def reset(self):
         """Wire form: (reset)"""
-        self.ec_producer.update("from_name", "")
-        self.ec_producer.update("note", "")
-        self.ec_producer.update("shared", "")
-        self.ec_producer.update("status", "idle")
+        self._update("from_name", "")
+        self._update("note", "")
+        self._update("shared", "")
+        self._update("status", "idle")
+        self._update("log", [])
         self._lights(False)
 
+    def _update(self, name, value):
+        self.ec_producer.update(name, encode(value))
+
     def _set_status(self, status):
-        self.ec_producer.update("status", status)
+        self._update("status", status)
 
     def _converse(self, name):                       # Not the Actor thread
         if name:

@@ -10,7 +10,8 @@
 # ~~~~~
 #   0  Bob taps "Thinking of you"
 #   1  Alice sees the pulsing heart and answers by voice or one button
-#   2  Alice's words become a private note; she chooses what Bob sees
+#   2  Alice's words become a private note; she saves it to her private
+#      log and chooses what Bob sees
 #   3  Bob sees her signal, not her symptoms, and calls her
 #   4  Bob is calling Alice
 #
@@ -20,6 +21,8 @@
 #   Open in a wide browser window, full screen (Ctrl+Cmd+F) for the projector
 #
 # All people and data are fictional. The voice answer is scripted text.
+
+from html import escape
 
 import streamlit as st
 
@@ -75,6 +78,8 @@ PHONE_CSS = """
   .card { background: #faf6f3; border-radius: 1rem; padding: 1rem 1.1rem;
     font-size: 1.1rem; line-height: 1.45; }
   .private { color: #777; font-size: 0.9rem; }
+  .log-entry { border-left: 3px solid #E2572B; padding: 0.35rem 0.75rem;
+    margin-bottom: 0.5rem; font-size: 0.95rem; line-height: 1.4; }
 
   /* Pulsing heart, as Alice's Ember would show it */
   .heart { text-align: center; font-size: 5rem; line-height: 1.2;
@@ -94,6 +99,7 @@ VOICE_ANSWER = "I'm tired today, and I've had a sore throat since last night."
 LAST_STEP = 4
 
 from aiko_bridge import Bridge
+from engage import decode
 
 @st.cache_resource
 def get_bridge():
@@ -113,10 +119,12 @@ state.setdefault("step", 0)
 state.setdefault("note", "")
 state.setdefault("shared", [])
 state.setdefault("actor_note", "")
+state.setdefault("log", [])
 
 
 def sync():
-    engage_state = bridge.state
+    engage_state = {name: decode(value)         # Engage Actor encodes values
+                    for name, value in list(bridge.state.items())}
     state.step = STEP_OF_STATUS.get(engage_state.get("status", "idle"), 0)
     note = str(engage_state.get("note", ""))
     if note != state.actor_note:        # Do not overwrite Alice's own edits
@@ -124,6 +132,7 @@ def sync():
         state.note = note
     shared = str(engage_state.get("shared", ""))
     state.shared = shared.split(", ") if shared else []
+    state.log = list(engage_state.get("log") or [])
 
 
 def go_to(step):
@@ -145,7 +154,12 @@ def listen():
     bridge.engage.listen()
 
 
+def save_note():
+    bridge.engage.save_note(state.note)
+
+
 def share():
+    save_note()                         # Sharing never loses the note
     bridge.engage.share_with(", ".join(item for item, wanted in (
         ("Low-energy day", state.get("share_status", True)),
         ("Call me", state.get("share_call", True))) if wanted))
@@ -177,15 +191,24 @@ def bob_phone():
              'Calling Alice…</div>')
 
 
+def private_log():
+    if state.log:
+        st.markdown("**My private log**")
+        for entry in state.log:
+            html(f'<div class="log-entry">{escape(entry)}</div>')
+        html('<div class="private">🔒 Only you can see your log.</div>')
+
+
 def alice_phone():
     html('<div class="app-name">Engage</div>')
     if state.step == 0:
         st.caption("Nothing new. Have a gentle day.")
+        private_log()
     elif state.step == 1:
         html('<div class="heart">🧡</div>')
         html('<div class="card" style="text-align:center">'
              '<b>Bob is thinking of you.</b><br>How are you today?</div>')
-        if bridge.state.get("status") == "listening":
+        if decode(bridge.state.get("status")) == "listening":
             html('<div class="card" style="text-align:center">'
                  '🎙️ Listening … just say how you are</div>')
         st.button("🎙️ Answer by voice", key="alice_voice", type="primary",
@@ -197,6 +220,9 @@ def alice_phone():
         st.markdown("**Your note**")
         st.text_area("Your note", key="note", label_visibility="collapsed")
         html('<div class="private">🔒 Private. Only you can see this.</div>')
+        saved = state.log[:1] == [state.note.strip()]
+        st.button("✓ Saved to my log" if saved else "Save to my private log",
+                  key="alice_save", on_click=save_note, disabled=saved)
         st.markdown("**Choose what Bob sees**")
         st.checkbox("Low-energy day", value=True, key="share_status")
         st.checkbox("Call me", value=True, key="share_call")
@@ -209,6 +235,7 @@ def alice_phone():
         if state.step == 4:
             html('<div class="card" style="text-align:center">'
                  '📞 Bob is calling…</div>')
+        private_log()
 
 
 # Everything that depends on Aiko Services state is drawn in the fragment
