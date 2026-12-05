@@ -1,46 +1,48 @@
-# Project Engage: Pitch script (draft 2)
+# Project Engage: Pitch script (draft 3)
 
-Target: 3 minutes live over Zoom, one speaker. About 400 spoken words.
-Alice (Patient), Bob (her brother) and Diana (her doctor) are
-fictional.
+Target: 3 minutes live over Zoom, one speaker. The Google slide deck
+has the same words in its speaker notes. Alice (Patient), Bob (her
+brother) and Diana (her doctor) are fictional. "Ember" is a placeholder
+name for the device.
 
-Device name used in this draft: **the Ember** (placeholder). It is
-whatever is already part of the home: a light, a small 8x8 display, a
-speaker. Alternatives to consider: Akari, Firefly, Glow.
+The deck mirrors itself around the demonstration: slide 1 pairs with
+slide 10, slide 3 (what Alice needs) pairs with slide 9 (three
+promises).
 
-## 00:00 - 00:59 Introduction (slides 1-3)
+## Introduction (slides 1-4, 15 seconds each)
 
-**Slide 1: Title. "Engage: a check-in that comes to you"**
+**Slide 1, 00:00. Engage: A check-in that comes to you**
 
 > On a tough day, the hardest part of a wellbeing app is picking up the
-> phone. For someone with a weakened immune system, tough days are when
-> a check-in matters most, and when an intimidating user interface is
-> most likely to stop them.
+> phone. Engage is a check-in that comes to you.
 
-**Slide 2: The problem. "Tough day = no check-in"**
+**Slide 2, 00:15. The hardest part is picking up the phone**
 
-> SafeTrase asked: how do we make a check-in quick, private, and
-> connected to someone you trust? And we asked one more question: why
-> should it always be the person who is unwell who has to start?
+> For someone with a weakened immune system, tough days are when a
+> check-in matters most, and when an intimidating user interface stops
+> it. So why should the person who is unwell always have to start?
 
-**Slide 3: The idea. The Ember in a home, next to the SafeTrase page**
+**Slide 3, 00:30. What Alice needs on a tough day**
 
-> Our answer is Engage. Everything in it works from the SafeTrase app
-> on a phone or a desktop, so nobody needs to buy hardware. But a home
-> can do better than another screen. We call it an Ember: it can
-> glow, show a symbol, or speak, quietly part of the room. It can be a gift
-> from family and friends. Let us show you.
+> On a tough day, Alice needs three things. Someone else to make the
+> first move. To know her words stay hers. And nothing to buy, nothing
+> to learn.
 
-## 01:00 - 01:59 Demonstration (live, slide 4 as fallback video)
+**Slide 4, 00:45. A check-in that comes to Alice (diagram)**
+
+> Meet Alice. In her home is an Ember: a light, a small display, a
+> voice, part of the room. Her brother Bob reaches it with one tap.
+> Diana, her doctor, sees only what Alice sends.
+
+## Demonstration (slide 5 as fallback, 01:00 - 01:59)
 
 > This is Bob. He wonders how his sister Alice is today. One tap.
 
-*Action: Bob taps "Thinking of you" on his page.*
+*Action: Bob taps "Thinking of you".*
 
 > In Alice's home, her Ember shows a pulsing heart, and says so.
 
-*Action: the Ember shows the pulsing heart and speaks:
-"Bob is thinking of you. How are you today?"*
+*Action: the Ember speaks: "Bob is thinking of you. How are you today?"*
 
 > Alice does not pick up anything. She just answers.
 
@@ -48,7 +50,8 @@ speaker. Alternatives to consider: Akari, Firefly, Glow.
 since last night."*
 
 > Her words become a short note in her private log. She can edit it.
-> Nobody else can see it.
+> Nobody else can see it. Engage records her words. It does not
+> diagnose, and it is not emergency support.
 
 *Action: show Alice's page. Point to the "Private" label and the note.*
 
@@ -59,33 +62,46 @@ since last night."*
 
 > Bob sees her signal, not her symptoms. So he calls his sister.
 
-*If time permits: Alice opens "For Diana", her doctor, reviews the
-record, and only then chooses to share it.*
+*If time permits: Alice opens "For Diana", reviews the record, and only
+then shares it.*
 
-## 02:00 - 02:59 Conclusion (slides 5-6)
+## Conclusion (slides 6-10, 15 seconds each)
 
-**Slide 5: Three promises. Private by default / Not a diagnosis / Low cost**
+**Slide 6, 02:00. The check-in starts with the people who care**
+(judging: innovation, usefulness)
 
-> Three promises. One: private by default. Alice's log is hers. She
-> reviews it before she shares it with anyone, including Diana, her doctor.
-> Two: Engage records what Alice says. It does not diagnose, it does
-> not recommend treatment, and it is not emergency support. Three:
-> low cost. Check-ins are processed locally, with no fee for each
-> one, and the hardware is optional.
+> Today's wellbeing apps wait for the unwell person to open them. With
+> Engage, Bob starts, and Alice answers without touching anything. On
+> the worst days, that is the difference between a check-in and silence.
 
-**Slide 6: Close. "It should not all be on Alice"**
+**Slide 7, 02:15. Working today, on devices families know**
+(judging: viability, technical)
 
-> Engage meets people where they are: a voice, one button, a pulsing
-> heart across the room, or a large, plain page on a phone. And the
-> first move can come from the people who care.
-> Checking in should not all be on Alice.
-> Thank you.
+> What you saw is running today. It runs in Alice's home, so there is
+> no fee for each check-in. It works with off-the-shelf lights, or with
+> the app alone.
+
+**Slide 8, 02:30. SafeTrase can ship it; families will keep it**
+(judging: business, sustainability)
+
+> Engage fits inside the SafeTrase app that exists now. The Ember is a
+> gift from family, so it costs Alice nothing. With no subscription, it
+> keeps working.
+
+**Slide 9, 02:45. Engage makes three promises**
+
+> Three promises. It comes to you. Your words stay yours. It costs
+> Alice nothing.
+
+**Slide 10, 02:55. Checking in should not all be on Alice**
+
+> Checking in should not all be on Alice. Thank you.
 
 ## Open points
 
+- Slide 7: "What you saw is running today" must be true at 2 pm, or
+  the line changes.
+- Slide 8: name a real supporter or funding route if one is known.
+- If the demonstration runs long, go from slide 5 straight to slide 9.
 - Device name: Ember is a placeholder.
-- "A home can do better" stays as "home", not "home environment".
-- "Processed locally" must be true in the demonstration, or the line
-  changes to "can be processed locally".
 - Record the fallback video of the demonstration before 2 pm.
-- Judges' questions: see judges_questions.md.
